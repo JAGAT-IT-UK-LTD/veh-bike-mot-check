@@ -720,7 +720,7 @@ function head(title, desc, canon, faqList){
 function footer(){
   return [
   '<footer><div class="wrap">',
-  '<p><strong>MOT Check UK</strong> reads the official DVSA MOT History API. It is free, needs no account, and we do not store the registrations you look up.</p>',
+  '<p><strong>MOT Check UK</strong> is built from the official UK MOT records. It is free, needs no account, and we do not store the registrations you look up.</p>',
   '<p>Data covers England, Scotland and Wales. Northern Ireland MOTs are administered by the DVA and are not included. An MOT is a roadworthiness snapshot on the day of the test, not a mechanical warranty, and this site is general information rather than advice on any individual purchase.</p>',
   '<p><a href="/motorbike-mot-check">Motorbike MOT check</a> &middot; <a href="/motorcycle-mot-history">Motorcycle MOT history</a> &middot; <a href="/guides">MOT guides</a> &middot; <a href="/compare">Compare two vehicles</a> &middot; <a href="/reminders">MOT reminders</a> &middot; <a href="/recalls">Recall check</a> &middot; <a href="/history-check">Full history check</a> &middot; <a href="/">Run a check</a></p>',
   '<p>Something wrong, out of date, or a vehicle we got wrong? Email <a href="mailto:support@jagatitlimited.com">support@jagatitlimited.com</a> and a person will read it.</p>',

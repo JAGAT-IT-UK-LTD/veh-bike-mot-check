@@ -546,7 +546,7 @@ function head(title, desc, canon, extra){
 function foot(){
  return [
  "<footer><p>", DISCLAIM, "</p>",
- "<p>Sources: GOV.UK Getting an MOT, DVSA MOT testing data, DVSA MOT History API. Figures checked August 2026.</p>",
+ "<p>Built from the official UK MOT records and GOV.UK guidance. Every source is named on <a href=\"/data-sources\">Where our data comes from</a>. Figures checked August 2026.</p>",
  "<p><a href='/guides'>All guides</a> &middot; <a href='/'>MOT history checker</a></p></footer>",
  "<p>Something wrong or out of date? Email <a href='mailto:support@jagatitlimited.com'>support@jagatitlimited.com</a> and a person will read it.</p>",
  "<p>MOT Check UK is a trading name of JAGAT IT UK LTD, registered in England and Wales, company number 17474995. Registered office: 164 High Street, London Colney, St Albans, Hertfordshire, AL2 1QF.</p>",
