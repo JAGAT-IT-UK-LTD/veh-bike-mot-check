@@ -3,7 +3,7 @@ kind: Component
 metadata:
   name: veh-bike-mot-check
   title: "veh-bike-mot-check"
-  description: "MOT history checker for bikemotcheckuk.cloud. Node backend, no dependencies. Secrets live in the server environment, never in this repo."
+  description: "MOT history checker for bikemotcheckuk.cloud. Node backend (pdfkit, pdfjs-dist, canvas, nodemailer). Secrets live in the server environment, never in this repo."
   annotations:
     github.com/project-slug: JAGAT-IT-UK-LTD/veh-bike-mot-check
   tags: []
@@ -18,15 +18,15 @@ x-passport:
   live_url: "https://bikemotcheckuk.cloud (HTTP 200 on 2026-10-15)"
   hosting: "uk-vps (Traefik + Docker). Compose project `bikemotcheck`, path `/docker/bikemotcheck (+ motguides container for /guides)`. Containers: see path. Deploy remote: no git checkout in deploy dir (image built from copied source)"
   apps: "TBC"
-  payments: "TBC"
-  email: "TBC"
-  database: "TBC"
-  env_names: []
+  payments: "Stripe, shared GB account, Checkout with automatic payment methods, webhook /api/stripe/webhook; £3.99 / £9.99 (3) / £14.99 (5)"
+  email: "Report email by SMTP (mail.jagatitlimited.com), reply to support@jagatitlimited.com"
+  database: "node:sqlite orders.db in /root/bikemotcheck/data (orders, reports kept 12 months)"
+  env_names: ["DVSA_CLIENT_ID","DVSA_CLIENT_SECRET","DVSA_API_KEY","DVSA_TOKEN_URL","DVSA_SCOPE","STRIPE_SECRET_KEY","STRIPE_WEBHOOK_SECRET","HISTORY_API_KEY","HISTORY_ENDPOINT","ICO_NUMBER","SMTP_HOST","SMTP_PORT","SMTP_USER","SMTP_PASS","MAIL_FROM","SHOP_OPEN"]
   ai_agents: ["Claude Code", "GitHub Copilot"]
-  progress: "2026-12-05 (Claude Code, Opus 5.5): audit, company line JAGAT IT UK LTD, personal name out of footer, schema and guides, bike pages /motorbike-mot-check and /motorcycle-mot-history, Bike MOT Check home title, honest home card while pay is off; PR 20 folded in; healthz commit waits for M3 image path. 2026-11-21 (Claude Code, Opus 5.5): rule 8, the paid report tick shows only a small Terms and conditions link, the 14 day wording moves to Terms and Refunds, struck prices that were never charged are gone. 2026-10-30 (Claude Code, Opus 5.5): six docs in docs/, main checker image pipeline (Dockerfile, docker-compose.web.yml, image-web.yml), healthz carries the commit, server address removed from this public file. 2026-10-29: static-export branch, /guides (motguides) prepared as a static nginx:alpine image (Dockerfile.guides, nginx.guides.conf, docker-compose.vps.yml image only, mem_limit 64m, about 4MB measured). Not deployed yet. Before: MOT history checker for bikemotcheckuk.cloud. Node backend, no dependencies. Secrets live in the server environment, never in this repo."
-  last_updated: "2026-12-05"
+  progress: "2026-12-12 (Claude Code, Opus 5.5): paid bike history report and packs (£3.99, £9.99 for 3, £14.99 for 5) with blurred real PDF preview, Stripe GB, One Auto supplier, order store, report email, llms.txt and Product JSON-LD; main checker moved to the image path /root/bikemotcheck. 2026-12-05 (Claude Code, Opus 5.5): audit, company line JAGAT IT UK LTD, personal name out of footer, schema and guides, bike pages /motorbike-mot-check and /motorcycle-mot-history, Bike MOT Check home title, honest home card while pay is off; PR 20 folded in; healthz commit waits for M3 image path. 2026-11-21 (Claude Code, Opus 5.5): rule 8, the paid report tick shows only a small Terms and conditions link, the 14 day wording moves to Terms and Refunds, struck prices that were never charged are gone. 2026-10-30 (Claude Code, Opus 5.5): six docs in docs/, main checker image pipeline (Dockerfile, docker-compose.web.yml, image-web.yml), healthz carries the commit, server address removed from this public file. 2026-10-29: static-export branch, /guides (motguides) prepared as a static nginx:alpine image (Dockerfile.guides, nginx.guides.conf, docker-compose.vps.yml image only, mem_limit 64m, about 4MB measured). Not deployed yet. Before: MOT history checker for bikemotcheckuk.cloud. Node backend (pdfkit, pdfjs-dist, canvas, nodemailer). Secrets live in the server environment, never in this repo."
+  last_updated: "2026-12-12"
   server: "uk-vps"
-  deploy_path: "/docker/bikemotcheck (+ motguides container for /guides)"
+  deploy_path: "/root/bikemotcheck (image path since 2026-12-12; /docker/bikemotcheck is the rollback; motguides for /guides)"
   cert_expiry: "2026-11-19"
   backups: "No app-specific backup. Server-wide: nightly /root/ops/backup-databases.sh (every DB, keep 7) + backup-vps.sh (configs, keep 7) into /root/backups on the same disk. Off-site since 15 Oct 2026: nightly 04:30 age-encrypted archive \u2192 bd-vps `/srv/offsite/uk-vps` (14 days, sha256 + restore self-test). Cloudflare R2 third copy live since 16 Oct 2026 (encrypted, 7 days)."
   domain_verified: true

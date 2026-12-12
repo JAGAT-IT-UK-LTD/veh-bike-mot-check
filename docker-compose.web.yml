@@ -10,14 +10,17 @@
 # replaced in place. Once this file is live, nobody presses Deploy in hPanel again (it would put the old compose back).
 # Rollback to the hPanel line: cd /docker/bikemotcheck && docker compose up -d
 #
-# Secrets (DVSA, Stripe, history supplier, ICO number) are in /root/bikemotcheck/.env on the box, copied from the hPanel
-# compose by name. Nothing secret is in this public repo.
+# Secrets (DVSA, Stripe live key and webhook secret, history supplier, SMTP) are in /root/bikemotcheck/.env on the box,
+# by name (listed in BRIEF.md and project/README.md). Nothing secret is in this public repo.
 services:
   motcheck:
     image: ghcr.io/jagat-it-uk-ltd/veh-bike-mot-check:${IMAGE_TAG:-latest}
     container_name: bikemotcheck
     restart: unless-stopped
     env_file: .env
+    # Orders and paid reports (node:sqlite). The folder must be owned by uid 1000 (the node user).
+    volumes:
+      - ./data:/app/data
     mem_limit: 256m
     memswap_limit: 384m
     pids_limit: 64
