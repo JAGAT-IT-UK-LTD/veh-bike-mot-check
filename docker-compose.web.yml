@@ -11,7 +11,7 @@
 # Rollback to the hPanel line: cd /docker/bikemotcheck && docker compose up -d
 #
 # Secrets (DVSA, Stripe live key and webhook secret, history supplier, SMTP) are in /root/bikemotcheck/.env on the box,
-# by name (see SECRETS in docs/STRIPE-GB.md). Nothing secret is in this public repo.
+# by name (listed in BRIEF.md and project/README.md). Nothing secret is in this public repo.
 services:
   motcheck:
     image: ghcr.io/jagat-it-uk-ltd/veh-bike-mot-check:${IMAGE_TAG:-latest}
