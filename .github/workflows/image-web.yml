@@ -15,6 +15,11 @@ on:
       - server.js
       - client.js
       - assets.b64
+      - package.json
+      - package-lock.json
+      - lib/**
+      - report/**
+      - assets/fonts/**
       - Dockerfile
       - docker-compose.web.yml
       - test/**
@@ -39,9 +44,11 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: "20"
-      - name: paid report test, recorded fixtures, no network
-        run: node test/history.test.js
+          node-version: "22"
+      - name: install (pdfkit, pdfjs-dist, canvas, nodemailer)
+        run: npm ci --no-audit --no-fund
+      - name: paid report and locked flow tests, recorded fixtures, no network, no paid call
+        run: node test/history.test.js && node test/paid.test.js
       - uses: docker/setup-buildx-action@v3
       - uses: docker/login-action@v3
         if: github.event_name != 'pull_request'
@@ -90,6 +97,15 @@ jobs:
           docker rm -f smoke >/dev/null
           echo "$body" | grep -q "\"commit\":\"${GITHUB_SHA::7}\""
           test "$home" = 200
+      - name: smoke, the image draws two blurred report pages inside 256 MB (recorded MOT file, no network)
+        run: |
+          IMG="$IMAGE:${GITHUB_SHA::7}"
+          docker run --rm -i --memory 256m -e DATA_DIR=/tmp "$IMG" node -e '
+            let s="";process.stdin.on("data",d=>s+=d).on("end",async()=>{
+              const m=require("/app/report/model"),p=require("/app/report/preview");
+              const r=await p.reportPages(m.buildReport({reg:"H220COU",dvsa:JSON.parse(s),supplier:null}),{count:2,blur:true});
+              if(r.pages.length!==2||r.pages.some(b=>b[0]!==0xff))process.exit(1);
+              console.log("blurred pages ok, rss MiB",Math.round(process.memoryUsage().rss/1048576));});' < test/fixtures/dvsa-bike.sample.json
       - name: push to GHCR (a quota failure does not stop the deploy)
         if: github.event_name != 'pull_request'
         continue-on-error: true

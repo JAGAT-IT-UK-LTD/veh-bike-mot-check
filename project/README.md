@@ -19,7 +19,7 @@ Uses design-system: https://github.com/JAGAT-IT-UK-LTD/design-system (logo/colou
 https://bikemotcheckuk.cloud (HTTP 200 on 2026-10-15)
 
 ## Email
-TBC
+Report email by SMTP from mail.jagatitlimited.com; replies to support@jagatitlimited.com.
 
 ## Phone/web phone
 TBC
@@ -28,13 +28,13 @@ TBC
 TBC
 
 ## Payment gateway
-TBC
+Stripe, shared GB account (since 2026-12-12). Bike history report £3.99, 3 for £9.99, 5 for £14.99. Supplier: One Auto API (Experian AutoCheck v3), £2.00 + VAT a lookup. See docs/PRICING.md.
 
 ## Paperwork/legal
-TBC
+JAGAT IT UK LTD, company number 17474995, ICO ZC257468. Terms, Privacy, Cancellation pages on the site. Experian B2C approval through One Auto pending (asked 10 Dec 2026).
 
 ## ENV (names only)
-TBC
+DVSA_CLIENT_ID, DVSA_CLIENT_SECRET, DVSA_API_KEY, DVSA_TOKEN_URL, DVSA_SCOPE, STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET, HISTORY_API_KEY, HISTORY_ENDPOINT, ICO_NUMBER, SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS, MAIL_FROM, SHOP_OPEN (all in /root/bikemotcheck/.env on uk-vps).
 
 ## Credentials
 TBC
@@ -58,7 +58,7 @@ TBC
 Claude Code, GitHub Copilot; last push 2026-10-15
 
 ## Progress
-Last push 2026-10-15. Description: MOT history checker for bikemotcheckuk.cloud. Node backend, no dependencies. Secrets live in the server environment, never in this repo.
+Last push 2026-10-15. Description: MOT history checker for bikemotcheckuk.cloud. Node backend (pdfkit, pdfjs-dist, canvas, nodemailer since 2026-12-12). Secrets live in the server environment, never in this repo.
 2026-10-30 (Claude Code, Opus 5.5): six docs in `docs/` (PRD, TRD, APPFLOW, DESIGN-BRIEF, SCHEMA, PLAN, SPEC). Main checker gets its own image pipeline: `Dockerfile` (node plus three files, BUILD_COMMIT), `docker-compose.web.yml` (image only, project and container `bikemotcheck`, 256m), `.github/workflows/image-web.yml` (fixture test, build, smoke, ship only on dispatch), `/healthz` now carries the commit. Server address removed from this public passport. The paid report guard against a plate with no vehicle (c8f5909) has been live since 15 Oct (live SHA 6ac3566).
 2026-10-29 (Claude Code, Fable 5.1): branch `static-export`, the /guides container (motguides) prepared as a static nginx:alpine image. `GUIDES_STATIC_OUT=<dir> node guides.js` renders the 25 guide pages, sitemap and 404 page to files; `Dockerfile.guides` builds them into nginx; `docker-compose.vps.yml` runs it image only with `mem_limit: 64m` (measured about 4MB against about 17MB for the Node container). Not deployed yet. Trade off: a new guide now needs an image rebuild, the five minute remote poll of guides-data.json is gone in the static build.
 

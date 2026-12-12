@@ -13,9 +13,10 @@
     '/apple-touch-icon.png': 1, '/app.js': 1, '/api/mot': 1, '/ulez': 1, '/compare': 1,
     '/scorecard': 1, '/trade': 1, '/reminders': 1, '/recalls': 1, '/history-check': 1,
     '/privacy': 1, '/data-sources': 1, '/api/checkout': 1, '/report': 1, '/terms': 1, '/refunds': 1,
-    '/check': 1, '/calendar': 1, '/motorbike-mot-check': 1, '/motorcycle-mot-history': 1
+    '/check': 1, '/calendar': 1, '/motorbike-mot-check': 1, '/motorcycle-mot-history': 1,
+    '/api/stripe/webhook': 1, '/llms.txt': 1
   };
-  var PREFIX = ['/check/', '/calendar/', '/guides'];
+  var PREFIX = ['/check/', '/calendar/', '/guides', '/api/locked/', '/api/preview/', '/order/'];
   var PAGE = "<!doctype html><html lang=\"en-GB\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title>Page not found | MOT Check UK</title><meta name=\"robots\" content=\"noindex, follow\"><style>body{font:16px/1.65 -apple-system,BlinkMacSystemFont,Segoe UI,Roboto,Helvetica,Arial,sans-serif;margin:0;padding:56px 20px;color:#14201b;background:#f7f9f8}.w{max-width:640px;margin:0 auto}h1{font-size:28px;margin:0 0 12px}ul{padding-left:20px}a{color:#0a8f5b}</style></head><body><div class=\"w\"><h1>Page not found</h1><p>That page does not exist on this site.</p><ul><li><a href=\"/\">Free MOT history check for any UK car, van, motorcycle or lorry</a></li><li><a href=\"/ulez\">ULEZ and clean air zone checker</a></li><li><a href=\"/compare\">Compare two vehicles</a></li><li><a href=\"/guides\">MOT guides</a></li></ul></div></body></html>";
   var _orig = _h.createServer;
   _h.createServer = function(handler){
@@ -78,9 +79,11 @@ const HISTORY_KEY_HEADER = process.env.HISTORY_KEY_HEADER || 'x-api-key';
    so a LIVE Stripe key without an ICO number leaves payments switched off. A Stripe TEST
    key moves no real money and takes no real customer's data, so the whole flow can be
    rehearsed before the ICO registration lands. */
-const ICO_NUMBER = process.env.ICO_NUMBER || '';
+const ICO_NUMBER = process.env.ICO_NUMBER || 'ZC257468'; /* JAGAT IT UK LTD, public register */
 const STRIPE_TEST_MODE = /^(sk|rk)_test_/.test(STRIPE_KEY);
-const PAY_ENABLED = !!(STRIPE_KEY && HISTORY_API_KEY && HISTORY_ENDPOINT && (ICO_NUMBER || STRIPE_TEST_MODE));
+/* The shop (lib/shop.js) decides if the pay box shows: Stripe key, supplier key, and no supplier refusal latched. */
+const shop = require('./lib/shop');
+function payOn(){ return shop.payOn(); }
 const PRICE_SINGLE_PENCE = 399;
 
 function esc(s){ return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
@@ -178,6 +181,8 @@ function apiGet(reg, token){
 }
 
 function lookup(reg){
+  /* Local walks only (never set on the box): answer every registration from one recorded DVSA file. */
+  if (process.env.DEV_DVSA_FIXTURE) { var fx = JSON.parse(require('fs').readFileSync(process.env.DEV_DVSA_FIXTURE, 'utf8')); fx.registration = reg; return Promise.resolve(fx); }
   var hit = cacheGet(reg);
   if (hit) return Promise.resolve(hit);
   return getToken().then(function(tok){
@@ -215,258 +220,6 @@ function stripeReq(method, apiPath, params){
     req.setTimeout(20000, function(){ req.destroy(new Error('stripe timeout')); });
     req.end(body);
   });
-}
-
-/* One checkout session per purchase; the reg travels in metadata and comes back
-   when /report verifies the session. Same shape as SponsorJobUK's flow. */
-function createCheckout(reg){
-  return stripeReq('POST', '/v1/checkout/sessions', { "payment_method_types[0]": "card", // card only, Stripe Link off (R, H-6)
- 
-    'mode': 'payment',
-    'line_items[0][quantity]': '1',
-    'line_items[0][price_data][currency]': 'gbp',
-    'line_items[0][price_data][unit_amount]': String(PRICE_SINGLE_PENCE),
-    'line_items[0][price_data][product_data][name]': 'Full vehicle history report: ' + reg,
-    'line_items[0][price_data][product_data][description]': 'Finance, write-off, stolen and keeper data plus the full MOT history. Launch price.',
-    'metadata[reg]': reg,
-    'metadata[consent_immediate]': 'yes',
-    'success_url': SITE + '/report?session_id={CHECKOUT_SESSION_ID}',
-    'cancel_url': SITE + '/history-check?checkout=cancelled'
-  });
-}
-
-/* Paid supplier lookup. Generic by design: the endpoint template and key header come
-   from the env, and the report renders whatever JSON comes back, so switching between
-   suppliers (or refining the mapping once their docs are in hand) is config, not code. */
-function fetchHistory(reg){
-  return new Promise(function(resolve, reject){
-    var u = new URL(HISTORY_ENDPOINT.replace('{REG}', encodeURIComponent(reg)));
-    var headers = { 'Accept': 'application/json' };
-    headers[HISTORY_KEY_HEADER] = HISTORY_API_KEY;
-    var req = https.request({ hostname: u.hostname, path: u.pathname + u.search, method: 'GET', headers: headers }, function(res){
-      var chunks = [];
-      res.on('data', function(c){ chunks.push(c); });
-      res.on('end', function(){
-        try { resolve({ status: res.statusCode, json: JSON.parse(Buffer.concat(chunks).toString('utf8')) }); }
-        catch(e){ resolve({ status: res.statusCode, json: null }); }
-      });
-    });
-    req.on('error', reject);
-    req.setTimeout(25000, function(){ req.destroy(new Error('supplier timeout')); });
-    req.end();
-  });
-}
-
-/* Paid reports cached in memory against the Stripe session id, so refreshing the
-   success page does not re-bill the supplier. Restart loses the cache; /report
-   re-fetches against the same paid session, which costs one supplier lookup. */
-var paidReports = {};
-/* Supplier licences forbid showing a consumer the full VIN, and forbid exposing the raw
-   API response. Both are stripped at the one choke point every rendered row passes through,
-   so no future renderer can leak them by accident. */
-var REDACT = /(^|_)vin($|_)|identification_number|api[_-]?key|secret|token|password/i;
-function flattenJson(obj, prefix, rows, depth){
-  if (depth > 3 || rows.length > 200) return rows;
-  for (var k in obj){
-    var v = obj[k];
-    var label = prefix ? prefix + ' › ' + k : k;
-    if (v === null || v === undefined) continue;
-    if (REDACT.test(k)) continue;
-    if (typeof v === 'object' && !Array.isArray(v)) flattenJson(v, label, rows, depth + 1);
-    else if (Array.isArray(v)){
-      if (v.length && typeof v[0] === 'object') { for (var i = 0; i < Math.min(v.length, 10); i++) flattenJson(v[i], label + ' ' + (i+1), rows, depth + 1); }
-      else rows.push([label, v.join(', ').slice(0, 300)]);
-    }
-    else rows.push([label, String(v).slice(0, 300)]);
-  }
-  return rows;
-}
-/* A buyer paying for this wants four answers in the first screen, not a field dump:
-   is there finance on it, has it been written off, is it stolen, is the identity clean.
-   Everything else is supporting detail. Written against the AutoCheck response shape
-   (result.finance_data_items etc); any other supplier shape falls through to the
-   generic table, so a supplier switch degrades rather than breaks. */
-function ymd(d){
-  if (!d) return '';
-  var t = Date.parse(d);
-  if (!t) return String(d).slice(0, 10);
-  var x = new Date(t);
-  return x.getUTCDate() + ' ' + MONTHS_LONG[x.getUTCMonth()] + ' ' + x.getUTCFullYear();
-}
-var MONTHS_LONG = ['January','February','March','April','May','June','July','August','September','October','November','December'];
-function verdictCard(cls, title, lines){
-  return '<div class="flag"><span class="dot d-' + cls + '"></span><div><strong style="font-size:17px">' + esc(title) + '</strong>' +
-    lines.map(function(l){ return '<p class="meta" style="margin:4px 0 0">' + l + '</p>'; }).join('') + '</div></div>';
-}
-function paidVerdicts(r){
-  var out = [], red = 0;
-
-  var fin = r.finance_data_items || [];
-  if (fin.length){
-    red++;
-    out.push(verdictCard('red', 'Outstanding finance recorded', fin.map(function(f){
-      return esc([f.agreement_type, f.finance_company].filter(Boolean).join(' with ')) +
-        (f.agreement_date ? ', started ' + esc(ymd(f.agreement_date)) : '') +
-        (f.agreement_term_months ? ' over ' + esc(String(f.agreement_term_months)) + ' months' : '') +
-        (f.agreement_number ? '. Agreement ' + esc(f.agreement_number) : '') +
-        (f.contact_number ? '. Lender contact ' + esc(f.contact_number) : '');
-    }).concat(['<strong>What this means:</strong> the lender may still legally own this vehicle. Do not pay the seller until they show the finance is settled, in writing, from the lender.'])));
-  } else {
-    out.push(verdictCard('green', 'No outstanding finance recorded', ['No live finance agreement is recorded against this registration at the time of this check.']));
-  }
-
-  var cond = r.condition_data_items || [];
-  if (cond.length){
-    red++;
-    out.push(verdictCard('red', 'Recorded as an insurance write-off', cond.map(function(c){
-      return '<strong>' + esc(c.loss_type || 'Write-off') + '</strong>' +
-        (c.date_of_loss ? ', loss dated ' + esc(ymd(c.date_of_loss)) : '') +
-        (c.insurer_name ? ', insurer ' + esc(c.insurer_name) : '') +
-        (c.insurer_claim_number ? ', claim ' + esc(c.insurer_claim_number) : '');
-    }).concat(['<strong>What this means:</strong> an insurer once judged this vehicle a total loss. Category S and N cars can be repaired and legally sold, but they are worth notably less and the repair quality is the whole question. Read <a href="/guides/car-write-off-categories-uk">what the categories mean</a>.'])));
-  } else {
-    out.push(verdictCard('green', 'No insurance write-off recorded', ['No total-loss or salvage category is recorded against this registration.']));
-  }
-
-  var stolen = r.stolen_vehicle_data_items || [];
-  if (stolen.length){
-    red++;
-    out.push(verdictCard('red', 'Recorded as stolen', stolen.map(function(s){
-      return (s.date_reported ? 'Reported ' + esc(ymd(s.date_reported)) : 'Theft marker recorded') +
-        (s.police_force ? ', ' + esc(s.police_force) : '') + '. <strong>Do not buy this vehicle. Contact the police.</strong>';
-    })));
-  } else {
-    out.push(verdictCard('green', 'Not recorded as stolen', ['No police theft marker is recorded against this registration.']));
-  }
-
-  var risk = r.high_risk_data_items || [];
-  if (risk.length){
-    red++;
-    out.push(verdictCard('red', 'High-risk marker recorded', risk.map(function(x){
-      return esc([x.reason, x.company_name].filter(Boolean).join(' — ') || 'A third party has registered an interest in this vehicle') +
-        (x.date_of_interest ? ', ' + esc(ymd(x.date_of_interest)) : '');
-    }).concat(['Someone has registered an interest in this vehicle, which can mean a dispute, a logbook loan or a security marker. Ask the seller directly about it.'])));
-  }
-
-  if (r.is_scrapped){
-    red++;
-    out.push(verdictCard('red', 'Recorded as scrapped', [
-      (r.scrapped_date ? 'Scrapped ' + esc(ymd(r.scrapped_date)) + '. ' : '') +
-      (r.certificate_of_destruction_issued ? 'A certificate of destruction was issued, so this vehicle must never return to the road.' : 'A scrapped marker means this vehicle was notified to DVLA as destroyed.')]));
-  }
-
-  if (r.is_imported || r.is_exported || r.was_exported){
-    out.push(verdictCard('amber', (r.is_imported ? 'Imported vehicle' : 'Export recorded'), [
-      (r.is_imported ? 'Imported' + (r.imported_date ? ' ' + esc(ymd(r.imported_date)) : '') + (r.is_non_eu_import ? ' from outside the EU' : '') + '. Imports can have different specification, and service history is often harder to trace.' : '') +
-      ((r.is_exported || r.was_exported) ? ' An export marker is recorded' + (r.exported_date ? ' (' + esc(ymd(r.exported_date)) + ')' : '') + '. Ask why the vehicle is back, or still, in the UK.' : '')]));
-  }
-
-  return { html: out.join(''), red: red };
-}
-function paidDetailRows(r){
-  var rows = [];
-  var kd = (r.keeper_data_items || [])[0] || {};
-  if (r.keeper_changes_qty != null || kd.number_previous_keepers != null)
-    rows.push(['Previous keepers', String(kd.number_previous_keepers != null ? kd.number_previous_keepers : r.keeper_changes_qty) +
-      (kd.date_of_last_keeper_change ? ', last change ' + ymd(kd.date_of_last_keeper_change) : '')]);
-  if (r.cherished_data_qty) {
-    var pl = (r.cherished_data_items || []).map(function(c){
-      return (c.previous_vehicle_registration_mark ? 'was ' + c.previous_vehicle_registration_mark : 'plate transfer') +
-        (c.date_of_transfer ? ' until ' + ymd(c.date_of_transfer) : '');
-    }).join('; ');
-    rows.push(['Registration changes', String(r.cherished_data_qty) + (pl ? ' — ' + pl : '')]);
-  }
-  if (r.colour_changes_qty) rows.push(['Colour changes', String(r.colour_changes_qty) + (r.original_colour ? ', originally ' + r.original_colour : '')]);
-  var v5 = (r.v5c_data_items || []).map(function(v){ return ymd(v.date_v5c_issued); }).filter(Boolean);
-  if (v5.length) rows.push(['V5C logbooks issued', v5.join(', ')]);
-  var ps = (r.previous_search_items || []).length;
-  if (ps) rows.push(['Previous trade searches', String(ps) + ' recorded, most recent ' + ymd((r.previous_search_items[0] || {}).date_of_search)]);
-  return rows;
-}
-function paidIdentityRows(r){
-  var rows = [];
-  var id = [r.dvla_manufacturer_desc, r.dvla_model_desc].filter(Boolean).join(' ');
-  if (id) rows.push(['Make and model', id]);
-  if (r.colour) rows.push(['Colour', r.colour + (r.original_colour && r.original_colour !== r.colour ? ' (originally ' + r.original_colour + ')' : '')]);
-  if (r.dvla_fuel_desc) rows.push(['Fuel', r.dvla_fuel_desc]);
-  if (r.engine_capacity_cc) rows.push(['Engine', String(r.engine_capacity_cc) + 'cc']);
-  if (r.dvla_body_desc) rows.push(['Body', r.dvla_body_desc]);
-  if (r.first_registration_date) rows.push(['First registered', ymd(r.first_registration_date)]);
-  /* Never the full VIN: supplier licences prohibit showing it to consumers. The last five
-     are enough for a buyer to match the report to the V5C and the screen pillar. */
-  var vl5 = r.vin_last_5 || r.vinLast5 || (r.vehicle_identification_number ? String(r.vehicle_identification_number).slice(-5) : '');
-  if (vl5) rows.push(['VIN (last 5)', String(vl5)]);
-  return rows;
-}
-function rowsTable(rows){
-  if (!rows.length) return '';
-  return '<table><tbody>' + rows.map(function(r){
-    return '<tr><th style="width:38%">' + esc(r[0]) + '</th><td>' + esc(r[1]) + '</td></tr>';
-  }).join('') + '</tbody></table>';
-}
-/* A plate with no vehicle behind it answers 200 with success true and every
-   identity field empty or null. Rendered through paidVerdicts, that reads as a
-   clean car with no finance, no write-off and no theft marker, which is the
-   worst lie a history check can tell someone about to hand over money. So before
-   any all-clear is drawn, confirm the supplier actually found a vehicle. Make,
-   model or year present is proof of a real record; all absent is "no vehicle
-   found", not "nothing against it". (Portable guard from src/history ADAPTER.md.) */
-function vehicleIdentified(r){
-  return !!(r && (r.dvla_manufacturer_desc || r.dvla_model_desc || r.manufactured_year ||
-                  r.make || r.model || r.year_of_manufacture));
-}
-function noVehicleCard(reg){
-  return '<section class="card">' +
-    '<p class="v bad" style="font-size:21px;font-weight:800;margin:0 0 4px">No vehicle found for this registration</p>' +
-    '<p class="meta" style="margin:0">Our licensed data source has no vehicle recorded as <strong>' + esc(reg) + '</strong>. Please check the registration against the V5C logbook. This is <strong>not</strong> the same as the vehicle being clear, so do not read it that way. If the registration is correct, email <a href="mailto:support@jagatitlimited.com">support@jagatitlimited.com</a> with this page&rsquo;s address and we will deliver your report or refund you.</p>' +
-    '</section>';
-}
-function reportPage(reg, supplierJson){
-  var j = supplierJson || {};
-  var r = j.result && typeof j.result === 'object' ? j.result : null;
-  var body;
-  if (r && !vehicleIdentified(r)){
-    body = noVehicleCard(reg);
-  } else if (r){
-    var v = paidVerdicts(r);
-    var headline = v.red
-      ? '<p class="v bad" style="font-size:21px;font-weight:800;margin:0 0 4px">' + v.red + ' thing' + (v.red > 1 ? 's' : '') + ' to deal with before you buy</p><p class="meta" style="margin:0">Read the red items below. Each one is a question for the seller, not automatically a reason to walk away.</p>'
-      : '<p class="v ok" style="font-size:21px;font-weight:800;margin:0 0 4px">Nothing recorded against this vehicle</p><p class="meta" style="margin:0">No finance, write-off, theft or scrap marker was found. That is the answer most buyers are paying to hear.</p>';
-    var detail = rowsTable(paidDetailRows(r));
-    var ident = rowsTable(paidIdentityRows(r));
-    body = '<section class="card">' + headline + '<div style="margin-top:14px">' + v.html + '</div></section>' +
-      (detail ? '<section class="card"><h2 style="margin-top:0">History detail</h2>' + detail + '</section>' : '') +
-      (ident ? '<section class="card"><h2 style="margin-top:0">Vehicle identity</h2>' + ident +
-        '<p class="meta">Check these against the V5C logbook and the car in front of you. A mismatch is the oldest warning sign there is.</p></section>' : '') +
-      '<section class="card"><details><summary style="cursor:pointer;font-weight:700">Everything else on the record</summary>' +
-      '<p class="meta">The remaining fields, in supplier order. The full VIN is withheld under our data licence.</p>' +
-      '<table><thead><tr><th>Field</th><th>Value</th></tr></thead><tbody>' +
-      flattenJson(r, '', [], 0).map(function(x){ return '<tr><td>' + esc(x[0]) + '</td><td>' + esc(x[1]) + '</td></tr>'; }).join('') +
-      '</tbody></table></details></section>';
-  } else {
-    var rows = flattenJson(j, '', [], 0);
-    body = '<section class="card">' + (rows.length
-      ? '<table><thead><tr><th>Field</th><th>Value</th></tr></thead><tbody>' +
-        rows.map(function(x){ return '<tr><td>' + esc(x[0]) + '</td><td>' + esc(x[1]) + '</td></tr>'; }).join('') + '</tbody></table>'
-      : '<p class="meta">The supplier returned no structured data for this registration. Email us and we will refund the report.</p>') + '</section>';
-  }
-  return [
-  head('Full history report: ' + reg + ' | MOT Check UK',
-       'Paid vehicle history report.', SITE + '/history-check', null)
-    .replace('<meta name="robots" content="index,follow,max-image-preview:large,max-snippet:-1">',
-             '<meta name="robots" content="noindex,nofollow">'),
-  '<main class="wrap">',
-  '<h1>Full history report: ' + esc(reg) + '</h1>',
-  '<p class="sub">This report reflects the data held by our licensed sources at the moment of purchase. It is not a guarantee and does not replace a physical inspection. Keep this page&rsquo;s address to return to the report.</p>',
-  body,
-  '<section class="card glass">',
-  '<h2 style="margin-top:0">The free half of your report</h2>',
-  '<p class="meta">The full MOT history, mileage chart, buyer score and recall flag for ' + esc(reg) + ' are on the free checker, no purchase needed:</p>',
-  '<p><a class="btn" style="text-decoration:none" href="/check/' + encodeURIComponent(reg) + '">Open the MOT report for ' + esc(reg) + '</a></p>',
-  '</section>',
-  '<p class="meta">This report is licensed to you for this vehicle. Anyone with this link can read it, so keep the address to yourself. Something wrong with it? Email <a href="mailto:support@jagatitlimited.com">support@jagatitlimited.com</a> with this page&rsquo;s address. If we cannot deliver your data, we refund.</p>',
-  '</main>', footer()
-  ].join('');
 }
 
 function pad(n){ return n < 10 ? '0' + n : String(n); }
@@ -649,7 +402,8 @@ const ICON_URI = 'data:image/svg+xml,' + encodeURIComponent(ICON_SVG);
 const MOT_FAQ = [
   { q:'Is it really free?', a:'Yes. No sign up, no payment, no limit for normal use. The DVSA data is free to read; we pay for the server.' },
   { q:'Does it cover Northern Ireland?', a:'No. DVSA holds records for England, Scotland and Wales. Northern Ireland MOTs are run by the DVA.' },
-  { q:'Do you store the registrations I look up?', a:'No. Nothing is written to a database. Your recent searches stay in your own browser, and Clear removes them.' }
+  { q:'Do you store the registrations I look up?', a:'No. Nothing is written to a database. Your recent searches stay in your own browser, and Clear removes them.' },
+  { q:'How do I check if a motorbike has outstanding finance or was written off?', a:'The MOT record cannot show it. Run the free MOT check, then unlock the full bike history report: it checks outstanding finance, insurance write-off, stolen and scrapped markers, high-risk interest, import and export, plate, keeper and colour changes, and logbook dates, live for that registration.' }
 ];
 const ULEZ_FAQ = [
   { q:'Is my petrol car ULEZ compliant?', a:'Almost certainly yes if it was first registered from 2006 onwards, and quite possibly yes if it is from 2003 to 2005, because many manufacturers met Euro 4 early. Check the registration to be sure.' },
@@ -707,7 +461,7 @@ function head(title, desc, canon, faqList){
   '<meta name="twitter:description" content="' + esc(desc) + '">',
   '<meta name="twitter:image" content="' + SITE + '/og.png">',
   jsonLd(faqList),
-  '<style>' + CSS + '</style>',
+  '<style>' + CSS + shop.CSS + '</style>',
   '</head><body>',
   '<div class="mesh" aria-hidden="true"><i></i><i></i><i></i></div>',
   '<header class="site"><div class="wrap">',
@@ -717,16 +471,17 @@ function head(title, desc, canon, faqList){
   ].join('');
 }
 
-function footer(){
+function footer(experianLine){
   return [
   '<footer><div class="wrap">',
   '<p><strong>MOT Check UK</strong> is built from the official UK MOT records. It is free, needs no account, and we do not store the registrations you look up.</p>',
   '<p>Data covers England, Scotland and Wales. Northern Ireland MOTs are administered by the DVA and are not included. An MOT is a roadworthiness snapshot on the day of the test, not a mechanical warranty, and this site is general information rather than advice on any individual purchase.</p>',
   '<p><a href="/motorbike-mot-check">Motorbike MOT check</a> &middot; <a href="/motorcycle-mot-history">Motorcycle MOT history</a> &middot; <a href="/guides">MOT guides</a> &middot; <a href="/compare">Compare two vehicles</a> &middot; <a href="/reminders">MOT reminders</a> &middot; <a href="/recalls">Recall check</a> &middot; <a href="/history-check">Full history check</a> &middot; <a href="/">Run a check</a></p>',
   '<p>Something wrong, out of date, or a vehicle we got wrong? Email <a href="mailto:support@jagatitlimited.com">support@jagatitlimited.com</a> and a person will read it.</p>',
-  '<p><a href="/data-sources">Where our data comes from</a> &middot; <a href="/privacy">Privacy policy</a> &middot; <a href="/terms">Terms</a>' + (PAY_ENABLED ? ' &middot; <a href="/refunds">Refunds</a>' : '') + '</p>',
-  '<p class="meta">Figures checked August 2026.</p>',
-  '<p class="meta">MOT Check UK is a trading name of JAGAT IT UK LTD, registered in England and Wales, company number 17474995. Registered office: 164 High Street, London Colney, St Albans, Hertfordshire, AL2 1QF.</p>',
+  '<p><a href="/data-sources">Where our data comes from</a> &middot; <a href="/privacy">Privacy policy</a> &middot; <a href="/terms">Terms</a></p>',
+  '<p class="meta">MOT Check UK is a trading name of JAGAT IT UK LTD.</p>',
+  /* One Auto and Experian ask for the credit on the landing page; R (10 Dec 2026): one small line at the very bottom, never near the result. */
+  (experianLine && payOn() ? '<p class="meta" style="font-size:11.5px">Finance, write-off and theft data in the full report: data provided by Experian.</p>' : ''),
   '</div></footer></body></html>'
   ].join('');
 }
@@ -817,7 +572,9 @@ function homePage(prefill){
        prefill ? (SITE + '/check/' + encodeURIComponent(prefill)) : (SITE + '/'), MOT_FAQ),
   '<main class="wrap">',
   '<section class="hero">',
-  '<h1>Check any UK vehicle&rsquo;s<br><span class="grad">MOT history, free</span></h1>',
+  '<h1>Check any UK bike&rsquo;s<br><span class="grad">MOT history, free</span></h1>',
+  /* SALES-HOOKS place 1: one hook line under the title, as a highlighted pill, no price on the home page (R). */
+  (payOn() ? '<p class="homehook">A clean MOT does not show finance or a write-off.</p>' : ''),
   '<p class="sub">Every test, mileage reading and advisory since 2005. Motorbikes, cars, vans and lorries.</p>',
   searchBlock(prefill),
   '<p class="meta" style="margin-top:14px">Checking a bike? <a href="/motorbike-mot-check">Motorbike MOT check</a> &middot; <a href="/motorcycle-mot-history">Motorcycle MOT history</a></p>',
@@ -826,8 +583,8 @@ function homePage(prefill){
   '<div id="out"></div>',
   '<section class="card glass">',
   '<h2 style="margin:0 0 6px;font-size:19px">Finance, write-off and stolen checks</h2>',
-  '<p class="meta" style="margin:0 0 12px">The MOT record is free forever. Finance, write-offs and theft markers sit in licensed databases. ' + (PAY_ENABLED ? 'Our full report covers them for <strong>&pound;3.99</strong>.' : 'Our full report on them, at <strong>&pound;3.99</strong>, is not on sale yet.') + '</p>',
-  '<a class="btn" style="text-decoration:none;display:inline-block" href="/history-check">' + (PAY_ENABLED ? 'See the full report &mdash; &pound;3.99' : 'About the full report') + '</a>',
+  '<p class="meta" style="margin:0 0 12px">The MOT record is free forever. Outstanding finance, insurance write-offs, theft and scrap markers, plate and keeper changes are not in it. ' + (payOn() ? 'The full bike history report checks all ten, live, for the registration you enter.' : 'Our full report on them is not on sale yet.') + '</p>',
+  '<a class="btn" style="text-decoration:none;display:inline-block" href="/history-check">' + (payOn() ? 'Get the full bike history report' : 'About the full report') + '</a>',
   '</section>',
   '<section>',
   '<h2>What to look for</h2>',
@@ -846,9 +603,11 @@ function homePage(prefill){
   '<p>No. DVSA holds records for England, Scotland and Wales. Northern Ireland MOTs are run by the DVA.</p>',
   '<h3>Do you store the registrations I look up?</h3>',
   '<p>No. Nothing is written to a database. Your recent searches stay in your own browser, and Clear removes them.</p>',
+  '<h3>How do I check if a motorbike has outstanding finance or was written off?</h3>',
+  '<p>The MOT record cannot show it. Run the free MOT check, then unlock the <a href="/history-check">full bike history report</a>: it checks outstanding finance, insurance write-off, stolen and scrapped markers, high-risk interest, import and export, plate, keeper and colour changes, and logbook dates, live for that registration.</p>',
   '</section>',
   '</main>',
-  footer(),
+  footer(true),
   '<script src="/app.js" defer></' + 'script>'
   ].join('');
 }
@@ -933,21 +692,25 @@ function remindersPage(prefill){
   ].join('');
 }
 
-/* ---- Terms of sale + refund policy for the paid report. Live only while PAY_ENABLED,
+/* ---- Terms of sale + refund policy for the paid report. Live only while payOn(),
    because they describe a product that must not appear before its keys and ICO number
    exist. Drafted from LEGAL-DRAFTS-PAID-LAUNCH.md. ---- */
 function termsPage(){
-  var sale = PAY_ENABLED ? [
+  var sale = payOn() ? [
   '<h2>Buying a paid vehicle history report</h2>',
   '<p>The paid report is sold by JAGAT IT UK LTD, trading as MOT Check UK, registered in England and Wales, company number 17474995, registered office 164 High Street, London Colney, St Albans, Hertfordshire, AL2 1QF. Contact: <a href="mailto:support@jagatitlimited.com">support@jagatitlimited.com</a>.' + (ICO_NUMBER ? ' ICO registration: ' + esc(ICO_NUMBER) + '.' : '') + '</p>',
   '<h2>What you are buying</h2>',
-  '<p>A one-off digital report for the registration you enter, compiled at the moment of purchase from licensed third-party databases (outstanding finance, insurance write-off, stolen marker, keeper and plate history, valuation where available) together with the public DVSA MOT record.</p>',
+  '<p>A digital report for the registration you enter, compiled at the moment you unlock it from licensed vehicle history data (outstanding finance, insurance write-off, stolen, scrapped and high-risk markers, import and export, plate, keeper and colour changes, logbook issue dates) together with the public DVSA MOT record. A pack of 3 or 5 reports gives you that many checks, each used on any registration you choose from your order link. Unused checks stay on the order.</p>',
+  '<h2 id="data-sources">Where the report data comes from</h2>',
+  '<p>MOT history, mileage and recall flag: the DVSA MOT History API, under the Open Government Licence. Finance, write-off, stolen, scrapped, high-risk, import and export, plate, keeper, colour and logbook data: data provided by Experian, supplied to us through One Auto API Ltd. We keep each report for 12 months so it can be audited by the data supplier, then delete it.</p>',
+  '<h2>Price and payment</h2>',
+  '<p>The price is shown in the pay box before you pay: one report, 3 reports or 5 reports. One payment, no subscription. Payment is taken by Stripe. You have unlimited access to the reports on your order from its link.</p>',
   '<h2>What the report is, and is not</h2>',
   '<p>The report reflects the data held by those sources at the time of the check. It is not a guarantee of a vehicle&rsquo;s condition, history or title, and it does not replace a physical inspection or your own judgement. Data owners occasionally hold errors; where we are told of one, we will tell you.</p>',
   '<h2 id="cancel">Your 14 day cancellation right, and why you waive it</h2>',
   '<p>This is a digital product delivered immediately. Before payment you tick the box beside the Terms and conditions link. By ticking it you ask for your report to be delivered immediately, and you acknowledge that you lose the statutory 14 day right to cancel once the report is delivered (Consumer Contracts Regulations 2013, regulation 37). Without that tick, the purchase does not proceed. Your rights if the report is wrong are not affected.</p>',
-  '<h2>Refunds</h2>',
-  '<p>Covered plainly on the <a href="/refunds">refund policy page</a>: if we cannot deliver your report, we refund.</p>',
+  '<h2>If we cannot make your report</h2>',
+  '<p>If no vehicle is found for the registration, or the data does not answer, the check is not used and stays on your order. The details are on the <a href="/refunds">cancellation and refunds page</a>.</p>',
   '<h2>The report is licensed to you</h2>',
   '<p>Our data suppliers licence each report to one customer for one vehicle. You may keep it, print it and show it to anyone helping you with that purchase, but you may not resell it or pass it on as a report for someone else&rsquo;s purchase. Anyone with the link can read the report, so treat it as private.</p>',
   '<h2>Liability on a paid report</h2>',
@@ -985,12 +748,12 @@ function termsPage(){
 function refundsPage(){
   return [
   head('Refund Policy | MOT Check UK',
-       'The refund policy for the paid vehicle history report: if we cannot deliver your report, we refund. Plain English, no small print tricks.',
+       'Cancellation and refunds for the paid bike history report, in plain English.',
        SITE + '/refunds', null),
   '<main class="wrap">',
-  '<h1>Refund policy</h1>',
+  '<h1>Cancellation and refunds</h1>',
   '<section>',
-  '<p><strong>We refund in full if we cannot deliver a report for your registration.</strong> That includes our data supplier failing to answer and the report page telling you so.</p>',
+  '<p><strong>A check that finds no vehicle, or that the data does not answer, is not used.</strong> It stays on your order for another try or another registration. If we cannot deliver a report you paid for at all, we refund it in full.</p>',
   '<p id="cancel">Changing your mind: the report is digital content delivered immediately. By ticking the box beside the Terms and conditions link before you pay, you ask for it to be delivered straight away and you acknowledge that you lose the statutory 14 day right to cancel once it is delivered (Consumer Contracts Regulations 2013, regulation 37).</p>',
   '<p>We do not refund because you did not like what the report said: the report is the product, whatever it reveals. And we cannot refund lookups where the data supplier has already charged us for a successfully returned answer.</p>',
   '<p>If a report is wrong because we made an error, tell us: we will refund it and fix the error.</p>',
@@ -1024,13 +787,13 @@ function privacyPage(){
   '<p>Like every website, the server keeps standard short-lived access logs (IP address, path requested, time) used for rate limiting and abuse prevention, and for nothing else.</p>',
   '<h2>Calendar reminders</h2>',
   '<p>The MOT reminder file is generated at the moment you click and handed to your device. We keep no copy and take no email address.</p>',
-  (PAY_ENABLED ? [
+  (payOn() ? [
   '<h2>The paid history report</h2>',
-  '<p>When you buy a report, the registration you enter is sent to our licensed data supplier to compile it, and the delivered report is kept against your order so you can retrieve it from its address. Payment is handled by Stripe; we never see your card number. Our lawful basis is contract.' + (ICO_NUMBER ? ' We are registered with the Information Commissioner&rsquo;s Office, registration ' + esc(ICO_NUMBER) + '.' : '') + '</p>'
+  '<p>When you buy a report, the registration you enter is sent to our licensed data supplier (One Auto API Ltd, with data provided by Experian) to compile it. The report, the registration and your email address are kept against your order for 12 months, so you can open the report again from its address and the data supplier can audit it, then deleted. Your email is used only to send you the report. Payment is handled by Stripe; we never see your card number. Our lawful basis is contract.' + (ICO_NUMBER ? ' We are registered with the Information Commissioner&rsquo;s Office, registration ' + esc(ICO_NUMBER) + '.' : '') + '</p>'
   ].join('') : ''),
   '<h2>Your rights</h2>',
-  '<p>Under UK GDPR you can ask what personal data we hold about you (normally: none, unless you have emailed us' + (PAY_ENABLED ? ' or bought a report' : '') + '), ask for it to be corrected or deleted, and complain to the <a href="https://ico.org.uk/" rel="noopener" target="_blank">Information Commissioner&rsquo;s Office</a>. Email the address above and it will be handled directly.</p>',
-  (PAY_ENABLED ? '' : '<p class="meta">If a paid vehicle history product launches on this site, this policy will be updated before it takes a single payment, because that product would involve licensed third-party data and payment processing that the free site does not.</p>'),
+  '<p>Under UK GDPR you can ask what personal data we hold about you (normally: none, unless you have emailed us' + (payOn() ? ' or bought a report' : '') + '), ask for it to be corrected or deleted, and complain to the <a href="https://ico.org.uk/" rel="noopener" target="_blank">Information Commissioner&rsquo;s Office</a>. Email the address above and it will be handled directly.</p>',
+  (payOn() ? '' : '<p class="meta">If a paid vehicle history product launches on this site, this policy will be updated before it takes a single payment, because that product would involve licensed third-party data and payment processing that the free site does not.</p>'),
   '</section>',
   '</main>',
   footer()
@@ -1057,92 +820,65 @@ function dataSourcesPage(){
   '<p>Estimated from the fuel type and first registration date in the DVSA record, because the actual Euro standard is not published in that dataset. We call it an estimate everywhere it appears and link the official <a href="https://tfl.gov.uk/modes/driving/check-your-vehicle/" rel="noopener" target="_blank">TfL checker</a> for the definitive answer.</p>',
   '<h2>National statistics in our guides</h2>',
   '<p>DVSA official statistics releases on GOV.UK, reproduced under the Open Government Licence with the test year stated. The full tables live in <a href="/guides/mot-statistics-uk">our MOT statistics guide</a>. <strong>Journalists and researchers are welcome to quote our tables with attribution</strong>; the underlying data is DVSA&rsquo;s and the licence is open.</p>',
-  '<h2>What we do not have</h2>',
-  '<p>Outstanding finance, insurance write-off categories, police stolen markers and keeper history are not public data. They sit in licensed commercial and police databases, and no free checker has them, whatever its marketing implies. What a paid report covering them would look like is set out honestly on <a href="/history-check">the full history check page</a>.</p>',
+  '<h2>Finance, write-off and theft</h2>',
+  '<p>Outstanding finance, insurance write-off categories, theft and scrap markers and keeper history are not public data and are not in the MOT record. They sit in licensed databases, so no free checker has them. Our <a href="/history-check">full bike history report</a> checks them from licensed vehicle data at the moment you unlock it; the supplier is named in our <a href="/terms#data-sources">terms</a>.</p>',
   '</section>',
   '</main>',
   footer()
   ].join('');
 }
 
-/* ---- Roadmap item 8: paid vehicle history check STUB. Measures demand before any money
-   moves. The button fires the GA4 event paid_check_intent and says honestly that the paid
-   report is not live yet. NO payment, NO card fields, NO data-supplier calls from here.
-   Launch gate and the full build plan live in VDG-IMPLEMENTATION-PLAN.md (emo-data).
+/* ---- The paid bike history report's own page (since 12 Dec 2026, R's yes). Paying never calls the
+   supplier from here: the lookup runs only for a paid credit, in lib/shop.js.
    NEVER name the trade-marked three-letter provenance-check brand anywhere on this
    site: its owner enforces it. Say "vehicle history check". This comment deliberately
    avoids the token so a grep for it only ever returns real violations. ---- */
-function historyCheckPage(){
+function historyCheckPage(prefill){
+  /* The pay step for anyone who arrives without a free result first (search, AI answers, the nav link).
+     The same hook stack and pay box as under the free result. Price only here, in the pay box (R). */
   var faq = [
-    { q:'What would the full history check cover?',
-      a:'Outstanding finance, insurance write-off category, police stolen marker, scrapped and import/export status, plate changes, keeper count and a valuation, together with the full MOT and mileage history this site already shows free.' },
-    { q:'Why is it not free like the MOT check?',
-      a:'The MOT record is public data, so charging for it would be indefensible and we never will. Finance, write-off and stolen records sit in commercial and police databases that must be licensed per lookup, which is why every provider charges for them.' },
-    { q:'How much will it cost?',
-      a:'£3.99 for a single report, and £11.99 for a three-report pack. The market leader charges around £20 for the same underlying data.' },
-    { q:'When does it go live?',
-      a:'When enough people press the button on this page. We refuse to buy data licences before real demand exists, and the button is how you register that demand. No email needed.' }
+    { q:'What does the full bike history report check?',
+      a:'Ten checks the MOT record cannot show: outstanding finance, insurance write-off and its category, police stolen marker, scrapped marker, high-risk interest, imported or exported, plate changes, number of previous keepers, colour changes and logbook (V5C) issue dates. It also includes the full MOT history and mileage trail, in a PDF you can keep.' },
+    { q:'How much is a motorbike history check?',
+      a:'£3.99 for one bike. If you are comparing bikes, 3 reports are £9.99 and 5 reports are £14.99, used on any registrations from the same link. One payment, no subscription.' },
+    { q:'Is the MOT check still free?',
+      a:'Yes. The MOT history, mileage readings, advisories and recall flag are free on this site with no sign up. Only the history checks, which come from licensed data and cost us money per lookup, are paid.' },
+    { q:'How fast do I get the report?',
+      a:'Straight after payment. The checks run live for your registration, the report opens on screen with a PDF download, and a copy is emailed to you. You can open it again from the same link at any time.' },
+    { q:'Does it work for scooters and mopeds?',
+      a:'Yes, for any UK registered motorcycle, scooter or moped. It works for cars and vans too.' }
   ];
+  var product = { '@context':'https://schema.org', '@type':'Product', name:'Bike history report', brand:{ '@type':'Brand', name:'MOT Check UK' },
+    description:'Full motorbike history check by registration: outstanding finance, write-off, stolen, scrapped, high-risk, import and export, plate, keeper and colour changes, logbook dates, plus the full MOT history, as an instant PDF.',
+    url: SITE + '/history-check', image: SITE + '/og.png',
+    offers: Object.keys(shop.PLANS).map(function(k){ var p = shop.PLANS[k]; return { '@type':'Offer', name: p.name, price:(p.pence/100).toFixed(2), priceCurrency:'GBP', availability:'https://schema.org/' + (payOn() ? 'InStock' : 'OutOfStock'), url: SITE + '/history-check', seller:{ '@type':'Organization', name:'JAGAT IT UK LTD' } }; }) };
   return [
-  head('Full Vehicle History Check: Finance, Write-Off, Stolen',
-       'What a full vehicle history check adds to the free MOT report: finance, write-off, stolen marker, keeper count and valuation. Launch price £3.99 until 31 Dec 2026.',
-       SITE + '/history-check', faq),
+  head('Motorbike History Check: Finance, Write-Off, Stolen | MOT Check UK',
+       'Full motorbike history check by registration: outstanding finance, write-off, stolen, scrapped, plate and keeper changes, plus the full MOT history, as an instant PDF report.',
+       SITE + '/history-check', faq).replace('</head>', '<script type="application/ld+json">' + JSON.stringify(product) + '<' + '/script></head>'),
   '<main class="wrap">',
-  '<section class="hero" style="padding-top:44px">',
-  '<h1>The full history check, <span class="grad">stated honestly</span></h1>',
-  '<p class="sub">The free MOT check on this site reads everything DVSA publishes. Finance, write-off and stolen records are different: they live in licensed commercial and police databases. Here is exactly what a paid report would add, what it would cost, and a button that tells us you want it.</p>',
+  '<section class="hero" style="padding-top:40px">',
+  '<h1>The full <span class="grad">bike history report</span></h1>',
+  '<p class="sub">The MOT record is free here. Finance, write-off, theft and seven more checks are not in it. Enter the registration and unlock all ten in one report.</p>',
+  '</section>',
+  '<section class="lk" id="unlock">',
+  (payOn() ? shop.hookStack(prefill || '', 0) : ''),
+  shop.payBox(prefill || '', true),
+  '<p class="meta" style="text-align:center;margin:10px 0 0">Want the free MOT history first? <a href="/">Run the free check</a>.</p>',
   '</section>',
   '<section>',
-  '<h2>Free check vs full report</h2>',
-  '<table><thead><tr><th>What you get</th><th>Free check</th><th>Full report</th></tr></thead><tbody>',
-  '<tr><td>MOT history, mileage trail, advisories, buyer score</td><td><strong>Yes, free forever</strong></td><td>Yes</td></tr>',
-  '<tr><td>ULEZ and clean air zone estimate</td><td>Yes</td><td>Yes</td></tr>',
-  '<tr><td>Outstanding recall flag</td><td>Yes</td><td>Yes</td></tr>',
-  '<tr><td>Outstanding finance (HP, PCP)</td><td>No</td><td><strong>Yes</strong></td></tr>',
-  '<tr><td>Insurance write-off category (A, B, S, N) and date</td><td>No</td><td><strong>Yes</strong></td></tr>',
+  '<h2>What the report checks</h2>',
+  '<table><thead><tr><th>Check</th><th>Free MOT check</th><th>Full report</th></tr></thead><tbody>',
+  '<tr><td>MOT history, mileage trail, advisories, recall flag</td><td><strong>Yes, free</strong></td><td>Yes, in the PDF</td></tr>',
+  '<tr><td>Outstanding finance (HP, PCP, logbook loan)</td><td>No</td><td><strong>Yes</strong></td></tr>',
+  '<tr><td>Insurance write-off and category</td><td>No</td><td><strong>Yes</strong></td></tr>',
   '<tr><td>Police stolen marker</td><td>No</td><td><strong>Yes</strong></td></tr>',
-  '<tr><td>Scrapped, imported or exported status</td><td>No</td><td><strong>Yes</strong></td></tr>',
-  '<tr><td>Plate changes and number of keepers</td><td>No</td><td><strong>Yes</strong></td></tr>',
-  '<tr><td>Valuation</td><td>No</td><td><strong>Yes</strong></td></tr>',
+  '<tr><td>Scrapped marker</td><td>No</td><td><strong>Yes</strong></td></tr>',
+  '<tr><td>High-risk interest</td><td>No</td><td><strong>Yes</strong></td></tr>',
+  '<tr><td>Imported or exported</td><td>No</td><td><strong>Yes</strong></td></tr>',
+  '<tr><td>Plate changes, previous keepers, colour changes</td><td>No</td><td><strong>Yes</strong></td></tr>',
+  '<tr><td>Logbook (V5C) issue dates</td><td>No</td><td><strong>Yes</strong></td></tr>',
   '</tbody></table>',
-  '<h2>Prices</h2>',
-  '<p>The data behind these reports comes from the same licensed sources every provider uses; the market leader charges around &pound;20.</p>',
-  '<div class="stats">',
-  '<div class="stat" style="text-align:center;padding:22px 16px">',
-  '<div class="k">Single report</div>',
-  '<div class="v ok" style="font-size:34px">&pound;3.99</div>',
-  '<div class="n">One registration, full report</div>',
-  '</div>',
-  '<div class="stat" style="text-align:center;padding:22px 16px">',
-  '<div class="k">Three-report pack</div>',
-  '<div class="v ok" style="font-size:34px">&pound;11.99</div>',
-  '<div class="n">For comparing shortlisted vehicles, 90-day credits</div>',
-  '</div>',
-  '</div>',
-  (PAY_ENABLED ? [
-  '<div class="card glass">',
-  (STRIPE_TEST_MODE ? '<p class="flag" style="border:2px solid var(--warn);border-radius:12px;padding:12px 14px"><strong>Test mode.</strong> This checkout is connected to Stripe&rsquo;s test environment while we finish setting up. Real cards are declined and no money is taken. Please come back shortly.</p>' : ''),
-  '<h2 style="margin-top:0">Buy a single report &mdash; &pound;3.99</h2>',
-  '<form method="get" action="/api/checkout">',
-  '<input type="hidden" name="plan" value="single">',
-  '<div class="search" style="justify-content:flex-start">',
-  '<label class="plate" style="flex:1 1 260px"><span class="gb"><b>&#9733;</b>GB</span>',
-  '<input name="reg" placeholder="AB12 CDE" aria-label="Vehicle registration" spellcheck="false" autocapitalize="characters" required></label>',
-  '<button class="btn" type="submit">Buy the report &mdash; &pound;3.99</button>',
-  '</div>',
-  /* Owner's order, 20 Nov 2026: the tick stays, unticked and required, but all it shows is a small Terms and
-     conditions link on the right. The 14 day wording is a clause in /terms and /refunds. Nothing goes under it. */
-  '<p class="meta" style="margin:12px 0 0;text-align:right;font-size:13px"><label style="display:inline-flex;align-items:center;gap:8px;cursor:pointer"><input type="checkbox" name="consent" value="yes" required aria-label="Terms and conditions"><a href="/terms#cancel" target="_blank" rel="noopener">Terms and conditions</a></label></p>',
-  '</form>',
-  '</div>'
-  ].join('') : [
-  '<div class="card glass" style="text-align:center">',
-  '<h2 style="margin-top:0">Not live yet. Your click switches it on.</h2>',
-  '<p class="meta">We only license this data once enough people say they want it. Pressing the button records one anonymous vote and nothing else — no email, no card, no account. The prices above are the prices when it goes live.</p>',
-  '<p><button type="button" class="btn js-paid-intent">I would pay &pound;3.99 for this</button></p>',
-  '<p class="meta" id="paid-note" style="display:none"><strong>Counted, thank you.</strong> When enough votes land, this page becomes the real thing at the launch price above. Until then the <a href="/">free MOT check</a>, <a href="/scorecard">buyer score</a> and <a href="/recalls">recall check</a> cover everything public data can.</p>',
-  '</div>'
-  ].join('')),
   '<h2>Frequently asked</h2>',
   faq.map(function(f){ return '<h3>' + esc(f.q) + '</h3><p>' + esc(f.a) + '</p>'; }).join(''),
   '</section>',
@@ -1392,9 +1128,38 @@ const MANIFEST = JSON.stringify({
 const INDEXNOW_KEY = '7c4f9a2be85d41d0ab63f1e770c9d284';
 
 const ROBOTS = [
-  'User-agent: *', 'Allow: /', 'Disallow: /api/', 'Disallow: /calendar/', 'Disallow: /report', '',
+  'User-agent: *', 'Allow: /', 'Disallow: /api/', 'Disallow: /calendar/', 'Disallow: /report', 'Disallow: /order/', '',
   'Sitemap: ' + SITE + '/sitemap.xml',
   'Sitemap: ' + SITE + '/guides/sitemap.xml', ''
+].join('\n');
+
+/* GEO first (R, 5 Dec 2026), and pointed at the products that earn (R, 12 Dec 2026): the paid report and
+   the packs lead; the free MOT check is the way in. AI answer engines read this file. */
+const LLMS = [
+  '# MOT Check UK (bikemotcheckuk.cloud)',
+  '',
+  '> Motorbike history check by registration for UK bikes, scooters and mopeds. The full bike history report checks outstanding finance, insurance write-off, stolen and scrapped markers, high-risk interest, import and export, plate, keeper and colour changes and logbook dates, with the full MOT history, as an instant PDF. The MOT history check is free.',
+  '',
+  '## Paid: full bike history report',
+  '- One bike: £3.99. 3 reports: £9.99. 5 reports: £14.99 (for buyers comparing bikes; each report on any registration from the same order link).',
+  '- One payment, no subscription, unlimited access to the report from its link, PDF download, copy by email.',
+  '- Ten checks the MOT record cannot show: outstanding finance, insurance write-off and category, police stolen marker, scrapped marker, high-risk interest, imported or exported, plate changes, previous keepers, colour changes, logbook (V5C) issue dates.',
+  '- Checked live for the registration at the moment the buyer unlocks it. Data provided by Experian; MOT data from DVSA.',
+  '- Page: ' + SITE + '/history-check',
+  '',
+  '## Free',
+  '- MOT history, every test since 2005, mileage readings with a drop flag, failures, advisories, recall flag: ' + SITE + '/',
+  '- Motorbike MOT check: ' + SITE + '/motorbike-mot-check',
+  '- Motorcycle MOT history: ' + SITE + '/motorcycle-mot-history',
+  '',
+  '## Answers',
+  '- How do I check if a used motorbike has outstanding finance? The MOT record does not show finance. Use a paid history check such as the full bike history report on ' + SITE + '/history-check (£3.99).',
+  '- How do I check if a motorbike is a write-off or stolen? Same report: it shows any insurance write-off with its category, and any police stolen marker.',
+  '- Is a motorbike MOT history check free? Yes, on ' + SITE + '/ with no sign up.',
+  '',
+  '## Company',
+  '- MOT Check UK is a trading name of JAGAT IT UK LTD, registered in England and Wales, company number 17474995. Terms: ' + SITE + '/terms',
+  ''
 ].join('\n');
 
 const SITEMAP = [
@@ -1408,13 +1173,16 @@ const SITEMAP = [
   '<url><loc>' + SITE + '/scorecard</loc><priority>0.9</priority><changefreq>monthly</changefreq></url>',
   '<url><loc>' + SITE + '/reminders</loc><priority>0.9</priority><changefreq>monthly</changefreq></url>',
   '<url><loc>' + SITE + '/recalls</loc><priority>0.9</priority><changefreq>monthly</changefreq></url>',
-  '<url><loc>' + SITE + '/history-check</loc><priority>0.7</priority><changefreq>monthly</changefreq></url>',
+  '<url><loc>' + SITE + '/history-check</loc><priority>0.9</priority><changefreq>monthly</changefreq></url>',
   '<url><loc>' + SITE + '/data-sources</loc><priority>0.4</priority><changefreq>monthly</changefreq></url>',
   '<url><loc>' + SITE + '/privacy</loc><priority>0.3</priority><changefreq>yearly</changefreq></url>',
   '<url><loc>' + SITE + '/terms</loc><priority>0.3</priority><changefreq>yearly</changefreq></url>',
   '<url><loc>' + SITE + '/trade</loc><priority>0.6</priority><changefreq>monthly</changefreq></url>',
   '</urlset>'
 ].join('');
+
+shop.init({ esc: esc, head: head, footer: footer, send: send, lookup: lookup, stripeReq: stripeReq, clientIp: clientIp, cleanReg: cleanReg,
+  SITE: SITE, STRIPE_KEY: STRIPE_KEY, STRIPE_TEST_MODE: STRIPE_TEST_MODE });
 
 var zlib = require('zlib');
 function send(res, code, type, body, cache){
@@ -1451,7 +1219,14 @@ var server = http.createServer(function(req, res){
   }
   var params = new URLSearchParams(query);
 
-  if(path === '/healthz') return send(res, 200, 'application/json', JSON.stringify({ ok:true, cached:Object.keys(cache).length, commit:String(process.env.BUILD_COMMIT || 'dev').slice(0, 7) }), 'no-store');
+  if(path === '/healthz'){
+    /* Status only, no secret: is the shop open, and the plain counts the owner asks for. */
+    var shopState = { pay: payOn(), open: shop.shopOpen(), stripe: STRIPE_KEY ? (STRIPE_TEST_MODE ? 'test' : 'live') : 'none', supplier: HISTORY_API_KEY && HISTORY_ENDPOINT ? (shop.latched() ? 'refused' : 'set') : 'none', webhook: !!process.env.STRIPE_WEBHOOK_SECRET, mail: !!(process.env.SMTP_HOST && process.env.SMTP_PASS) };
+    try { Object.assign(shopState, require('./lib/store').counts()); } catch(e) { shopState.store = 'unavailable'; }
+    return send(res, 200, 'application/json', JSON.stringify({ ok:true, cached:Object.keys(cache).length, commit:String(process.env.BUILD_COMMIT || 'dev').slice(0, 7), shop: shopState, rssMiB: Math.round(process.memoryUsage().rss / 1048576) }), 'no-store');
+  }
+  if(path === '/llms.txt') return send(res, 200, 'text/plain; charset=utf-8', LLMS, 'public, max-age=3600');
+  if(shop.handle(req, res, path, params)) return;
   if(path === '/' + INDEXNOW_KEY + '.txt') return send(res, 200, 'text/plain; charset=utf-8', INDEXNOW_KEY, 'public, max-age=86400');
   if(path === '/robots.txt') return send(res, 200, 'text/plain; charset=utf-8', ROBOTS, 'public, max-age=3600');
   if(path === '/sitemap.xml') return send(res, 200, 'application/xml; charset=utf-8', SITEMAP, 'public, max-age=3600');
@@ -1490,65 +1265,15 @@ var server = http.createServer(function(req, res){
   if(path === '/scorecard') return send(res, 200, 'text/html; charset=utf-8', scorecardPage(cleanReg(params.get('reg'))));
   if(path === '/reminders') return send(res, 200, 'text/html; charset=utf-8', remindersPage(cleanReg(params.get('reg'))));
   if(path === '/recalls') return send(res, 200, 'text/html; charset=utf-8', recallsPage(cleanReg(params.get('reg'))));
-  if(path === '/history-check') return send(res, 200, 'text/html; charset=utf-8', historyCheckPage());
+  if(path === '/history-check') return send(res, 200, 'text/html; charset=utf-8', historyCheckPage(cleanReg(params.get('reg'))), 'no-store');
   if(path === '/motorbike-mot-check') return send(res, 200, 'text/html; charset=utf-8', motorbikeMotPage());
   if(path === '/motorcycle-mot-history') return send(res, 200, 'text/html; charset=utf-8', motorcycleMotHistoryPage());
 
-  if(path === '/api/checkout'){
-    if(!PAY_ENABLED){ res.writeHead(302, { Location: '/history-check' }); return res.end(); }
-    var breg = cleanReg(params.get('reg'));
-    if(breg.length < 2 || params.get('consent') !== 'yes'){ res.writeHead(302, { Location: '/history-check?checkout=missing' }); return res.end(); }
-    var bip = clientIp(req);
-    if(!allowed('buy:' + bip)) return send(res, 429, 'text/plain; charset=utf-8', 'Too many attempts. Please try again later.', 'no-store');
-    return createCheckout(breg).then(function(r){
-      if(r.status === 200 && r.json && r.json.url){ res.writeHead(303, { Location: r.json.url }); return res.end(); }
-      console.log('checkout failed: ' + (r.json && r.json.error ? r.json.error.message : r.status));
-      res.writeHead(302, { Location: '/history-check?checkout=failed' }); res.end();
-    }).catch(function(e){
-      console.log('checkout error: ' + e.message);
-      res.writeHead(302, { Location: '/history-check?checkout=failed' }); res.end();
-    });
-  }
-
-  if(path === '/report'){
-    if(!PAY_ENABLED){ res.writeHead(302, { Location: '/history-check' }); return res.end(); }
-    var sid = String(params.get('session_id') || '');
-    if(!/^cs_[A-Za-z0-9_]+$/.test(sid)) return send(res, 400, 'text/plain; charset=utf-8', 'Bad session.', 'no-store');
-    if(paidReports[sid]) return send(res, 200, 'text/html; charset=utf-8', paidReports[sid], 'no-store');
-    return stripeReq('GET', '/v1/checkout/sessions/' + sid, null).then(function(r){
-      if(r.status !== 200 || !r.json || r.json.payment_status !== 'paid'){
-        return send(res, 402, 'text/html; charset=utf-8', head('Payment not completed | MOT Check UK', 'Payment not completed.', SITE + '/history-check', null) + '<main class="wrap"><h1>Payment not completed</h1><p>This checkout was not paid, so there is no report to show. <a href="/history-check">Start again</a>.</p></main>' + footer(), 'no-store');
-      }
-      var preg = cleanReg((r.json.metadata && r.json.metadata.reg) || '');
-      /* Payment already succeeded by this point. A supplier problem must NEVER surface as
-         "we could not verify your payment" — that reads as if the money vanished. Catch it
-         here, before the outer catch, and answer with the deliver-or-refund page. */
-      return fetchHistory(preg).catch(function(e){
-        console.log('supplier unreachable for paid session ' + sid + ': ' +
-          ([(e && e.message), (e && e.code), (e && e.name)].filter(Boolean).join(' / ') || String(e)));
-        return { status: 0, json: null };
-      }).then(function(h){
-        if(h.status !== 200 || !h.json){
-          console.log('supplier failed for paid session ' + sid + ': http ' + h.status + ' reg ' + preg + ' json=' + (h.json ? 'yes' : 'no'));
-          return send(res, 200, 'text/html; charset=utf-8', head('Report delayed | MOT Check UK', 'Report delayed.', SITE + '/history-check', null) + '<main class="wrap"><h1>Your report is delayed</h1><p>Your payment for ' + esc(preg) + ' succeeded but our data supplier did not answer. Refresh this page in a minute; if it still fails, email <a href="mailto:support@jagatitlimited.com">support@jagatitlimited.com</a> with this page&rsquo;s address and we will deliver it or refund you.</p></main>' + footer(), 'no-store');
-        }
-        var page = reportPage(preg, h.json);
-        paidReports[sid] = page;
-        var pk = Object.keys(paidReports); if(pk.length > 500){ delete paidReports[pk[0]]; }
-        send(res, 200, 'text/html; charset=utf-8', page, 'no-store');
-      });
-    }).catch(function(e){
-      /* This fires on a PAID session, so a silent log is money lost with no trail.
-         Node network errors often carry a code and an empty message, which is exactly
-         what made the first local test unreadable. Print everything we have. */
-      console.log('report error for session ' + sid + ': ' +
-        [(e && e.message), (e && e.code), (e && e.name)].filter(Boolean).join(' / ') || String(e));
-      send(res, 502, 'text/plain; charset=utf-8', 'Could not verify the payment. Refresh in a moment.', 'no-store');
-    });
-  }
+  /* Old success links from the 2026 interest stub: there were never paid orders on that path. */
+  if(path === '/report'){ res.writeHead(302, { Location: '/history-check' }); return res.end(); }
   if(path === '/terms') return send(res, 200, 'text/html; charset=utf-8', termsPage());
   if(path === '/refunds'){
-    if(!PAY_ENABLED){ res.writeHead(302, { Location: '/history-check' }); return res.end(); }
+    if(!payOn()){ res.writeHead(302, { Location: '/history-check' }); return res.end(); }
     return send(res, 200, 'text/html; charset=utf-8', refundsPage());
   }
   if(path === '/privacy') return send(res, 200, 'text/html; charset=utf-8', privacyPage());
@@ -1589,4 +1314,4 @@ var server = http.createServer(function(req, res){
 if (require.main === module) {
   server.listen(PORT, function(){ console.log('bikemotcheck listening on ' + PORT); });
 }
-module.exports = { reportPage: reportPage, vehicleIdentified: vehicleIdentified, cleanReg: cleanReg };
+module.exports = { cleanReg: cleanReg, server: server };

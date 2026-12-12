@@ -357,7 +357,7 @@ function reportHtml(v, a){
      + '<button type="button" class="btn ghost js-share" data-reg="' + esc(reg) + '">Share this check</button>'
      + '<button type="button" class="btn ghost js-print">Print or save as PDF</button>'
      + '<a class="btn ghost" style="text-decoration:none" href="/compare?a=' + encodeURIComponent(reg) + '">Compare with another vehicle</a>'
-     + '<a class="btn ghost" style="text-decoration:none" href="/history-check">Finance &amp; write-off check</a>'
+     + '<a class="btn ghost" style="text-decoration:none" href="#unlock">Finance &amp; write-off check</a>'
      + '</div>';
   h += '</section>';
   h += '<section class="card"><h3 style="margin-top:0">Full MOT history, ' + a.total + ' tests</h3>';
@@ -409,11 +409,34 @@ function render(v, reg){
   var name = (String(v.make||'') + ' ' + String(v.model||'')).trim();
   document.title = r + ' MOT history, mileage and failures | MOT Check UK';
   out.innerHTML = reportHtml(v, a);
+  loadLocked(out, r);
   pushRecent(r, name);
   try{ history.replaceState({}, '', '/check/' + encodeURIComponent(r)); }catch(e){}
   try{ gaPage(); }catch(e){}
   var y = out.getBoundingClientRect().top + window.scrollY - 70;
   if(window.scrollY < y - 40) window.scrollTo({ top:y, behavior:'smooth' });
+}
+
+/* FREE-RESULT-LOCKED-PDF: straight under the free result, the buyer's own report, blurred on the
+   server, with the hook stack and the pay box. The server sends nothing when the shop is closed. */
+function loadLocked(out, reg){
+  fetch('/api/locked/' + encodeURIComponent(reg)).then(function(r){ return r.status === 200 ? r.text() : ''; }).then(function(html){
+    if(!html) return;
+    var box = document.createElement('div');
+    box.innerHTML = html;
+    var first = out.querySelector('section.card');
+    if(first && first.nextSibling) out.insertBefore(box, first.nextSibling); else out.appendChild(box);
+    /* SALES-HOOKS place 2: the very next thing after the free answer is the count and a way to the report. */
+    var head = out.querySelector('.vhead');
+    var q = box.querySelector('.lk-quick p');
+    if(head && q){
+      var j = document.createElement('a');
+      j.className = 'lk-jump'; j.href = '#unlock';
+      j.innerHTML = esc(q.textContent.split(':')[0]) + '.<br><span>See your full report</span>';
+      head.parentNode.insertBefore(j, head.nextSibling);
+    }
+    if(location.hash === '#unlock'){ var u = document.getElementById('unlock'); if(u) u.scrollIntoView({ behavior:'smooth' }); }
+  }).catch(function(){});
 }
 
 function run(reg){
@@ -506,6 +529,12 @@ document.addEventListener('click', function(e){
     var reg = rc.getAttribute('data-reg');
     if($('#ra')){ if(!$('#ra').value) $('#ra').value = reg; else $('#rb').value = reg; return; }
     if($('#reg')){ $('#reg').value = reg; run(reg); }
+    return;
+  }
+  if(t.closest('.js-locked')){
+    var buy = document.querySelector('#paybox .buy'), note = document.getElementById('lk-note');
+    if(buy){ buy.classList.remove('shake'); void buy.offsetWidth; buy.classList.add('shake'); buy.scrollIntoView({ behavior:'smooth', block:'center' }); }
+    if(note) note.classList.add('on');
     return;
   }
   if(t.closest('.js-paid-intent')){

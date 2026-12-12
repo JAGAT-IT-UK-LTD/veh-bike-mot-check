@@ -1,0 +1,17 @@
+{
+  "name": "veh-bike-mot-check",
+  "private": true,
+  "description": "bikemotcheckuk.cloud: free MOT history, paid full bike history report with a blurred real PDF before payment.",
+  "main": "server.js",
+  "engines": { "node": ">=22.13" },
+  "scripts": {
+    "start": "node server.js",
+    "test": "node test/history.test.js && node test/paid.test.js"
+  },
+  "dependencies": {
+    "@napi-rs/canvas": "^0.1.80",
+    "nodemailer": "^6.10.1",
+    "pdfjs-dist": "^5.4.0",
+    "pdfkit": "^0.17.2"
+  }
+}
