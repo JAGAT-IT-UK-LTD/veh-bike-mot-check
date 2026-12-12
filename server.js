@@ -1223,7 +1223,7 @@ var server = http.createServer(function(req, res){
     /* Status only, no secret: is the shop open, and the plain counts the owner asks for. */
     var shopState = { pay: payOn(), open: shop.shopOpen(), stripe: STRIPE_KEY ? (STRIPE_TEST_MODE ? 'test' : 'live') : 'none', supplier: HISTORY_API_KEY && HISTORY_ENDPOINT ? (shop.latched() ? 'refused' : 'set') : 'none', webhook: !!process.env.STRIPE_WEBHOOK_SECRET, mail: !!(process.env.SMTP_HOST && process.env.SMTP_PASS) };
     try { Object.assign(shopState, require('./lib/store').counts()); } catch(e) { shopState.store = 'unavailable'; }
-    return send(res, 200, 'application/json', JSON.stringify({ ok:true, cached:Object.keys(cache).length, commit:String(process.env.BUILD_COMMIT || 'dev').slice(0, 7), shop: shopState, rssMiB: Math.round(process.memoryUsage().rss / 1048576) }), 'no-store');
+    return send(res, 200, 'application/json', JSON.stringify({ ok:true, cached:Object.keys(cache).length, commit:String(process.env.BUILD_COMMIT || 'dev').slice(0, 7), stripe: shopState.stripe, webhook: shopState.webhook, shop: shopState, rssMiB: Math.round(process.memoryUsage().rss / 1048576) }), 'no-store');
   }
   if(path === '/llms.txt') return send(res, 200, 'text/plain; charset=utf-8', LLMS, 'public, max-age=3600');
   if(shop.handle(req, res, path, params)) return;
