@@ -8,6 +8,7 @@ Free MOT history checker for any UK registration (DVSA MOT History API), plus, s
 - Code: lib/shop.js (routes, pay box, fulfilment), lib/store.js (node:sqlite orders in /app/data), lib/paid.js (supplier, signature, mail), report/model.js, report/pdf.js (Landlord design), report/preview.js (blur).
 - Switch: `SHOP_OPEN=1` in /root/bikemotcheck/.env, set only after one real lookup answered. A refusal from One Auto latches the shop closed; the pay box then says coming soon and the free check carries on.
 - Tests: `npm test` (recorded fixtures, no network, no paid call).
+- One real One Auto lookup, 12 Dec 2026, H220COU: HTTP 200, success true, HONDA 1991, finance 0. The account answers and the Experian product is enabled on it.
 - Open risk: Experian B2C compliance approval through One Auto was asked for on 10 Dec, contact back 14 Dec. One Auto balance can only be read in its dashboard (R signs in).
 
 ## Where it is live
@@ -18,7 +19,8 @@ Free MOT history checker for any UK registration (DVSA MOT History API), plus, s
 - 5 Dec 2026 audit (Manager): home title now starts "Bike MOT Check"; new pages `/motorbike-mot-check` and `/motorcycle-mot-history`, linked from the home page, the footer and the sitemap. The personal name and place are gone from the footer, the Organization schema and the guides (author is now the MOT Check UK team). The company line reads "trading name of JAGAT IT UK LTD, registered in England and Wales, company number 17474995", with the same registered office. The home card no longer says the £3.99 report covers finance, theft and write off while payment is off. `www` 301 and a self canonical on every page were already live. `/healthz` reads `BUILD_COMMIT`, so it shows the real commit only once the main checker runs from the image path (M3); on the hPanel path it says "dev".
 
 ## How it deploys
-- Main checker: image path since 12 Dec 2026. GitHub `image-web.yml` (tests, build, smoke with no supplier call, push to ghcr.io/jagat-it-uk-ltd/veh-bike-mot-check), dispatch on main ships to the box through deploy-offbox.sh into `/root/bikemotcheck` (docker-compose.web.yml, .env, data/ volume owned by uid 1000). The old hPanel compose in `/docker/bikemotcheck` is the rollback.
+- State 12 Dec 2026: code merged, box move NOT done. The step that copies the GB Stripe key, the One Auto key and SMTP into /root/bikemotcheck/.env was refused by the session's permission system, so the live site still runs the old free checker from /docker/bikemotcheck. To finish: `scp docker-compose.web.yml uk-vps:/root/bikemotcheck.compose.tmp && ssh uk-vps bash -s < ops/box-setup.sh`, then dispatch image-web on main, then the webhook tool, then `SHOP_OPEN=1`.
+- Main checker: image path (from the step above). GitHub `image-web.yml` (tests, build, smoke with no supplier call, push to ghcr.io/jagat-it-uk-ltd/veh-bike-mot-check), dispatch on main ships to the box through deploy-offbox.sh into `/root/bikemotcheck` (docker-compose.web.yml, .env, data/ volume owned by uid 1000). The old hPanel compose in `/docker/bikemotcheck` is the rollback.
 - Guides: GitHub `image.yml` on push to `main` (only when guide files change) to `ghcr.io/jagat-it-uk-ltd/veh-bike-mot-check-guides`, `mem_limit: 64m`.
 
 ## Money
