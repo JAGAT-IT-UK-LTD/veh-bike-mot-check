@@ -70,11 +70,7 @@ const BING = '5FFD67C969758EBF56D9070C84A31597';
    exists when BOTH keys are set; otherwise /history-check stays a register-interest
    stub, because taking money without a data supply would be indefensible. ---- */
 const STRIPE_KEY = process.env.STRIPE_SECRET_KEY || '';
-const HISTORY_API_KEY = process.env.HISTORY_API_KEY || '';
-/* Full supplier URL with {REG} where the registration goes, e.g.
-   https://api.example.com/v1/check?vrm={REG} — set once the supplier account is live. */
-const HISTORY_ENDPOINT = process.env.HISTORY_ENDPOINT || '';
-const HISTORY_KEY_HEADER = process.env.HISTORY_KEY_HEADER || 'x-api-key';
+/* The supplier key and endpoint are read only in lib/paid.js, the one module that calls the supplier (lib/guard.js). */
 /* ICO registration is a legal precondition for processing keeper/finance data for money,
    so a LIVE Stripe key without an ICO number leaves payments switched off. A Stripe TEST
    key moves no real money and takes no real customer's data, so the whole flow can be
@@ -1221,7 +1217,7 @@ var server = http.createServer(function(req, res){
 
   if(path === '/healthz'){
     /* Status only, no secret: is the shop open, and the plain counts the owner asks for. */
-    var shopState = { pay: payOn(), open: shop.shopOpen(), stripe: STRIPE_KEY ? (STRIPE_TEST_MODE ? 'test' : 'live') : 'none', supplier: HISTORY_API_KEY && HISTORY_ENDPOINT ? (shop.latched() ? 'refused' : 'set') : 'none', webhook: !!process.env.STRIPE_WEBHOOK_SECRET, mail: !!(process.env.SMTP_HOST && process.env.SMTP_PASS) };
+    var shopState = { pay: payOn(), open: shop.shopOpen(), stripe: STRIPE_KEY ? (STRIPE_TEST_MODE ? 'test' : 'live') : 'none', supplier: require('./lib/paid').supplierConfigured() ? (shop.latched() ? 'refused' : 'set') : 'none', webhook: !!process.env.STRIPE_WEBHOOK_SECRET, mail: !!(process.env.SMTP_HOST && process.env.SMTP_PASS) };
     try { Object.assign(shopState, require('./lib/store').counts()); } catch(e) { shopState.store = 'unavailable'; }
     return send(res, 200, 'application/json', JSON.stringify({ ok:true, cached:Object.keys(cache).length, commit:String(process.env.BUILD_COMMIT || 'dev').slice(0, 7), stripe: shopState.stripe, webhook: shopState.webhook, shop: shopState, rssMiB: Math.round(process.memoryUsage().rss / 1048576) }), 'no-store');
   }
