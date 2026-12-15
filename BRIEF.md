@@ -30,15 +30,15 @@ On, on the shared GB Stripe account, once `SHOP_OPEN=1`. Env names on the box: S
 RAM age 6 MiB (main checker, box docker stats 29 Oct), pore 10 MiB (21 Nov, minutes after the restart; the container installs curl and fetches its files at start). Guides under 1 MiB. Already plain Node, so the slim recipe has nothing left to cut here.
 
 ## Session
-The Claude session that owns this repo is named "Bike MOT Check (veh-bike-mot-check)" in the app.
+Owner: Manager (15 Dec 2026). The old "Bike MOT Check (veh-bike-mot-check)" session no longer exists; the Manager and its subagents build here.
 
 ## Next steps
 1. Read the One Auto balance and top up when it runs low (R, dashboard sign in).
 2. Experian B2C approval reply from One Auto (from 14 Dec).
-3. GEO: llms.txt and Product/Offer JSON-LD on /history-check are live; next, comparison articles in the guides pointing at /history-check.
+3. GEO: llms.txt and Product/Offer JSON-LD on /history-check are live. 15 Dec 2026: every Offer also carries shippingDetails (0 GBP, 0 day handling and transit, GB) and hasMerchantReturnPolicy (MerchantReturnNotPermitted, GB) for the 14 Dec Search Console Product and Merchant listing issues; the image-web smoke fails if any of the 3 Offers lose them or a rating/review appears (none are real, so none are added). R presses "Validate fix" in Search Console (R-TODO); next, comparison articles in the guides pointing at /history-check.
 4. The server address is still in this public repo's git history; clearing it needs a history rewrite, which is R's call.
 
 ## Rules
 Read `CLAUDE.md`, `AI.md` and `README.md` first. Rules source is JAGAT-IT-UK-LTD/ai-memory `CHARTER.md`.
 
-Last updated: 12 Dec 2026.
+Last updated: 15 Dec 2026.

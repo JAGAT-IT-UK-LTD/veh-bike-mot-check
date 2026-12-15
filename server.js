@@ -847,7 +847,12 @@ function historyCheckPage(prefill){
   var product = { '@context':'https://schema.org', '@type':'Product', name:'Bike history report', brand:{ '@type':'Brand', name:'MOT Check UK' },
     description:'Full motorbike history check by registration: outstanding finance, write-off, stolen, scrapped, high-risk, import and export, plate, keeper and colour changes, logbook dates, plus the full MOT history, as an instant PDF.',
     url: SITE + '/history-check', image: SITE + '/og.png',
-    offers: Object.keys(shop.PLANS).map(function(k){ var p = shop.PLANS[k]; return { '@type':'Offer', name: p.name, price:(p.pence/100).toFixed(2), priceCurrency:'GBP', availability:'https://schema.org/' + (payOn() ? 'InStock' : 'OutOfStock'), url: SITE + '/history-check', seller:{ '@type':'Organization', name:'JAGAT IT UK LTD' } }; }) };
+    offers: Object.keys(shop.PLANS).map(function(k){ var p = shop.PLANS[k]; return { '@type':'Offer', name: p.name, price:(p.pence/100).toFixed(2), priceCurrency:'GBP', availability:'https://schema.org/' + (payOn() ? 'InStock' : 'OutOfStock'), url: SITE + '/history-check', seller:{ '@type':'Organization', name:'JAGAT IT UK LTD' },
+      /* Digital report, nothing is posted: free, same day, GB. Google Merchant listings ask for both fields on every Offer. */
+      shippingDetails:{ '@type':'OfferShippingDetails', shippingRate:{ '@type':'MonetaryAmount', value:0, currency:'GBP' },
+        shippingDestination:{ '@type':'DefinedRegion', addressCountry:'GB' },
+        deliveryTime:{ '@type':'ShippingDeliveryTime', handlingTime:{ '@type':'QuantitativeValue', minValue:0, maxValue:0, unitCode:'DAY' }, transitTime:{ '@type':'QuantitativeValue', minValue:0, maxValue:0, unitCode:'DAY' } } },
+      hasMerchantReturnPolicy:{ '@type':'MerchantReturnPolicy', applicableCountry:'GB', returnPolicyCategory:'https://schema.org/MerchantReturnNotPermitted' } }; }) };
   return [
   head('Motorbike History Check: Finance, Write-Off, Stolen | MOT Check UK',
        'Full motorbike history check by registration: outstanding finance, write-off, stolen, scrapped, plate and keeper changes, plus the full MOT history, as an instant PDF report.',
