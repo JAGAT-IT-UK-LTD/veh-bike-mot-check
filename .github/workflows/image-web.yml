@@ -91,12 +91,18 @@ jobs:
             sleep 1
           done
           home=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/ || true)
+          hc=$(curl -s http://127.0.0.1:8080/history-check || true)
+          ship=$(printf '%s' "$hc" | grep -o '"shippingDetails"' | wc -l | tr -d ' ')
+          ret=$(printf '%s' "$hc" | grep -o '"returnPolicyCategory":"https://schema.org/MerchantReturnNotPermitted"' | wc -l | tr -d ' ')
+          fake=$(printf '%s' "$hc" | grep -c -E '"aggregateRating"|"@type":"Review"' || true)
+          echo "history-check offers: shippingDetails $ship, return policy $ret, rating or review $fake"
           docker logs smoke 2>&1 | tail -10
           echo "healthz: $body"
           echo "home: $home"
           docker rm -f smoke >/dev/null
           echo "$body" | grep -q "\"commit\":\"${GITHUB_SHA::7}\""
           test "$home" = 200
+          test "$ship" = 3 && test "$ret" = 3 && test "$fake" = 0
       - name: smoke, the image draws two blurred report pages inside 256 MB (recorded MOT file, no network)
         run: |
           IMG="$IMAGE:${GITHUB_SHA::7}"
