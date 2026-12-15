@@ -6,9 +6,9 @@ Free MOT history checker for any UK registration (DVSA MOT History API), plus, s
 ## Paid report (12 Dec 2026)
 - Flow: free result, then the buyer's own report drawn as a real PDF and blurred on the server (only JPEG leaves the box), locked Download/Share/Email, 5 hooks, pay box, Stripe Checkout on the shared GB account (automatic payment methods, metadata site=bikemotcheck), webhook /api/stripe/webhook, then the One Auto (Experian AutoCheck v3) lookup runs for each paid credit, report on /order/TOKEN with PDF and email.
 - Code: lib/shop.js (routes, pay box, fulfilment), lib/store.js (node:sqlite orders in /app/data), lib/paid.js (supplier, signature, mail), report/model.js, report/pdf.js (Landlord design), report/preview.js (blur).
-- Switch: `SHOP_OPEN=1` in /root/bikemotcheck/.env, set only after one real lookup answered. A refusal from One Auto latches the shop closed; the pay box then says coming soon and the free check carries on.
+- Switch: `SHOP_OPEN=1` in /root/bikemotcheck/.env, set by the Manager once the box keys are in place. Never prove it with a real lookup: no paid supplier call in any test, walk or deploy check (R, 14 Dec 2026). The first real lookup is a customer's paid order, through the guard in `lib/guard.js`. A refusal from One Auto latches the shop closed; the pay box then says coming soon and the free check carries on.
 - Tests: `npm test` (recorded fixtures, no network, no paid call).
-- One real One Auto lookup, 12 Dec 2026, H220COU: HTTP 200, success true, HONDA 1991, finance 0. The account answers and the Experian product is enabled on it.
+- 12 Dec 2026: a worker ran one real One Auto lookup by hand (H220COU, HTTP 200), which cost money. R banned that on 14 Dec 2026; `lib/guard.js` now refuses any supplier call outside production and without a live paid Stripe session. Do not repeat it.
 - Open risk: Experian B2C compliance approval through One Auto was asked for on 10 Dec, contact back 14 Dec. One Auto balance can only be read in its dashboard (R signs in).
 
 ## Where it is live

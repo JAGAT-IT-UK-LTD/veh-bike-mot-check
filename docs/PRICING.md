@@ -19,9 +19,9 @@ Pack profits assume every credit is used. Unused credits cost nothing, so a pack
 
 ## Guards in code (lib/shop.js)
 - The supplier is called only for a paid credit, once per (order, registration). A second click on the same plate reads the stored report.
-- A lookup that finds no vehicle, or an error, does not use the credit. At most 2 such failed calls per order beyond its credits, then it stops (MAX_FAILED_EXTRA).
+- A lookup that finds no vehicle, or an error, does not use the credit. The supplier is still called at most as many times as the plan bought (1, 3 or 5): `lib/guard.js` claims `<sessionId>#<k>` before each call (R, 14 Dec 2026).
 - If One Auto refuses the account (401, 402, 403, no credit, service not enabled), the shop latches closed (`supplier_off` in the store) and the pay box says the report is coming soon. The free MOT check carries on.
-- `SHOP_OPEN=1` in the box env is the switch. It is set only after one real lookup has answered.
+- `SHOP_OPEN=1` in the box env is the switch, set by the Manager once the box keys are in place. Never prove it with a real lookup (R, 14 Dec 2026: no paid call while testing).
 - No test, smoke or deploy step calls the supplier. Tests use recorded files in `test/fixtures/`.
 
 ## Hook lines (SALES-HOOKS), and where each fact comes from
