@@ -17,7 +17,7 @@
     '/api/stripe/webhook': 1, '/llms.txt': 1
   };
   var PREFIX = ['/check/', '/calendar/', '/guides', '/api/locked/', '/api/preview/', '/order/'];
-  var PAGE = "<!doctype html><html lang=\"en-GB\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title>Page not found | MOT Check UK</title><meta name=\"robots\" content=\"noindex, follow\"><style>body{font:16px/1.65 -apple-system,BlinkMacSystemFont,Segoe UI,Roboto,Helvetica,Arial,sans-serif;margin:0;padding:56px 20px;color:#14201b;background:#f7f9f8}.w{max-width:640px;margin:0 auto}h1{font-size:28px;margin:0 0 12px}ul{padding-left:20px}a{color:#0a8f5b}</style></head><body><div class=\"w\"><h1>Page not found</h1><p>That page does not exist on this site.</p><ul><li><a href=\"/\">Free MOT history check for any UK car, van, motorcycle or lorry</a></li><li><a href=\"/ulez\">ULEZ and clean air zone checker</a></li><li><a href=\"/compare\">Compare two vehicles</a></li><li><a href=\"/guides\">MOT guides</a></li></ul></div></body></html>";
+  var PAGE = "<!doctype html><html lang=\"en-GB\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title>Page not found | Bike MOT Check UK</title><meta name=\"robots\" content=\"noindex, follow\"><style>body{font:16px/1.65 -apple-system,BlinkMacSystemFont,Segoe UI,Roboto,Helvetica,Arial,sans-serif;margin:0;padding:56px 20px;color:#14201b;background:#f7f9f8}.w{max-width:640px;margin:0 auto}h1{font-size:28px;margin:0 0 12px}ul{padding-left:20px}a{color:#0a8f5b}</style></head><body><div class=\"w\"><h1>Page not found</h1><p>That page does not exist on this site.</p><ul><li><a href=\"/\">Free MOT history check for any UK car, van, motorcycle or lorry</a></li><li><a href=\"/ulez\">ULEZ and clean air zone checker</a></li><li><a href=\"/compare\">Compare two vehicles</a></li><li><a href=\"/guides\">MOT guides</a></li></ul></div></body></html>";
   var _orig = _h.createServer;
   _h.createServer = function(handler){
     var wrapped = function(req, res){
@@ -232,7 +232,7 @@ function buildIcs(reg, dateStr, vehicle){
   var end = new Date(d.getTime() + 86400000);
   var title = 'MOT due: ' + reg + (vehicle ? ' (' + icsText(vehicle) + ')' : '');
   return [
-    'BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//MOT Check UK//EN','CALSCALE:GREGORIAN','METHOD:PUBLISH',
+    'BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Bike MOT Check UK//EN','CALSCALE:GREGORIAN','METHOD:PUBLISH',
     'BEGIN:VEVENT',
     'UID:' + reg + '-' + icsDate(d) + '@bikemotcheckuk.cloud',
     'DTSTAMP:' + icsStamp(new Date()),
@@ -414,13 +414,13 @@ const ULEZ_FAQ = [
 function jsonLd(faqList){
   var app = {
     '@context':'https://schema.org','@type':'WebApplication',
-    name:'MOT Check UK', url:SITE, applicationCategory:'UtilitiesApplication',
+    name:'Bike MOT Check UK', url:SITE, applicationCategory:'UtilitiesApplication',
     operatingSystem:'Any', browserRequirements:'Requires JavaScript',
     description:'Free MOT history check for any UK registration. Full test history, mileage chart and an automatic buyer report built from DVSA data.',
     offers:{'@type':'Offer',price:'0',priceCurrency:'GBP'}, inLanguage:'en-GB'
   };
-  var org = { '@context':'https://schema.org','@type':'Organization', name:'MOT Check UK', url:SITE, logo:SITE + '/icon.svg', legalName:'JAGAT IT UK LTD' };
-  var site = { '@context':'https://schema.org','@type':'WebSite', name:'MOT Check UK', url:SITE,
+  var org = { '@context':'https://schema.org','@type':'Organization', name:'Bike MOT Check UK', url:SITE, logo:SITE + '/icon.svg', legalName:'JAGAT IT UK LTD' };
+  var site = { '@context':'https://schema.org','@type':'WebSite', name:'Bike MOT Check UK', url:SITE,
     potentialAction:{'@type':'SearchAction',target:{'@type':'EntryPoint',urlTemplate:SITE + '/check/{search_term_string}'},'query-input':'required name=search_term_string'} };
   var out = [app, org, site];
   if(faqList && faqList.length){
@@ -447,7 +447,7 @@ function head(title, desc, canon, faqList){
   '<link rel="apple-touch-icon" href="/icon.svg">',
   '<link rel="manifest" href="/manifest.webmanifest">',
   '<meta property="og:type" content="website">',
-  '<meta property="og:site_name" content="MOT Check UK">',
+  '<meta property="og:site_name" content="Bike MOT Check UK">',
   '<meta property="og:locale" content="en_GB">',
   '<meta property="og:title" content="' + esc(title) + '">',
   '<meta property="og:description" content="' + esc(desc) + '">',
@@ -464,7 +464,7 @@ function head(title, desc, canon, faqList){
   '</head><body>',
   '<div class="mesh" aria-hidden="true"><i></i><i></i><i></i></div>',
   '<header class="site"><div class="wrap">',
-  '<a class="brand" href="/">' + ICON_SVG + '<span>MOT Check<span style="color:var(--mut);font-weight:600"> UK</span></span></a>',
+  '<a class="brand" href="/">' + ICON_SVG + '<span>Bike MOT Check<span style="color:var(--mut);font-weight:600"> UK</span></span></a>',
   '<nav class="nav"><a href="/ulez">ULEZ</a><a href="/guides">Guides</a><a href="/compare">Compare</a><a href="/reminders">Reminders</a><a href="/history-check">Full check</a></nav>',
   '</div></header>'
   ].join('');
@@ -473,12 +473,12 @@ function head(title, desc, canon, faqList){
 function footer(experianLine){
   return [
   '<footer><div class="wrap">',
-  '<p><strong>MOT Check UK</strong> is built from the official UK MOT records. It is free, needs no account, and we do not store the registrations you look up.</p>',
+  '<p><strong>Bike MOT Check UK</strong> is built from the official UK MOT records. It is free, needs no account, and we do not store the registrations you look up.</p>',
   '<p>Data covers England, Scotland and Wales. Northern Ireland MOTs are administered by the DVA and are not included. An MOT is a roadworthiness snapshot on the day of the test, not a mechanical warranty, and this site is general information rather than advice on any individual purchase.</p>',
   '<p><a href="/motorbike-mot-check">Motorbike MOT check</a> &middot; <a href="/motorcycle-mot-history">Motorcycle MOT history</a> &middot; <a href="/guides">MOT guides</a> &middot; <a href="/compare">Compare two vehicles</a> &middot; <a href="/reminders">MOT reminders</a> &middot; <a href="/recalls">Recall check</a> &middot; <a href="/history-check">Full history check</a> &middot; <a href="/">Run a check</a></p>',
   '<p>Something wrong, out of date, or a vehicle we got wrong? Email <a href="mailto:support@jagatitlimited.com">support@jagatitlimited.com</a> and a person will read it.</p>',
   '<p><a href="/data-sources">Where our data comes from</a> &middot; <a href="/privacy">Privacy policy</a> &middot; <a href="/terms">Terms</a></p>',
-  '<p class="meta">MOT Check UK is a trading name of JAGAT IT UK LTD.</p>',
+  '<p class="meta">Bike MOT Check UK is a trading name of JAGAT IT UK LTD.</p>',
   /* One Auto and Experian ask for the credit on the landing page; R (10 Dec 2026): one small line at the very bottom, never near the result. */
   (experianLine && payOn() ? '<p class="meta" style="font-size:11.5px">Finance, write-off and theft data in the full report: data provided by Experian.</p>' : ''),
   '</div></footer></body></html>'
@@ -565,7 +565,7 @@ function homePage(prefill){
      was pushed below the fold or off the page entirely. The long explanations now live in
      the guides, where somebody searching for them will actually land. */
   return [
-  head(prefill ? (prefill + ' MOT history, mileage and failures | MOT Check UK')
+  head(prefill ? (prefill + ' MOT history, mileage and failures | Bike MOT Check UK')
                : 'Bike MOT Check Free: Motorbike MOT History Check UK',
        'Free bike MOT check for any UK motorbike: type the registration and see every MOT test, mileage reading, failure and advisory since 2005. Cars and vans too. No sign up.',
        prefill ? (SITE + '/check/' + encodeURIComponent(prefill)) : (SITE + '/'), MOT_FAQ),
@@ -615,7 +615,7 @@ function homePage(prefill){
 
 function comparePage(){
   return [
-  head('Compare Two Vehicles Side by Side | MOT Check UK',
+  head('Compare Two Vehicles Side by Side | Bike MOT Check UK',
        'Put two UK registrations side by side and compare MOT pass rate, average annual mileage, dangerous defects and recurring faults before you choose which one to buy.',
        SITE + '/compare', null),
   '<main class="wrap">',
@@ -699,7 +699,7 @@ function remindersPage(prefill){
 function termsPage(){
   var sale = payOn() ? [
   '<h2>Buying a paid vehicle history report</h2>',
-  '<p>The paid report is sold by JAGAT IT UK LTD, trading as MOT Check UK, registered in England and Wales, company number 17474995, registered office 164 High Street, London Colney, St Albans, Hertfordshire, AL2 1QF. Contact: <a href="mailto:support@jagatitlimited.com">support@jagatitlimited.com</a>.' + (ICO_NUMBER ? ' ICO registration: ' + esc(ICO_NUMBER) + '.' : '') + '</p>',
+  '<p>The paid report is sold by JAGAT IT UK LTD, trading as Bike MOT Check UK, registered in England and Wales, company number 17474995, registered office 164 High Street, London Colney, St Albans, Hertfordshire, AL2 1QF. Contact: <a href="mailto:support@jagatitlimited.com">support@jagatitlimited.com</a>.' + (ICO_NUMBER ? ' ICO registration: ' + esc(ICO_NUMBER) + '.' : '') + '</p>',
   '<h2>What you are buying</h2>',
   '<p>A digital report for the registration you enter, compiled at the moment you unlock it from licensed vehicle history data (outstanding finance, insurance write-off, stolen, scrapped and high-risk markers, import and export, plate, keeper and colour changes, logbook issue dates) together with the public DVSA MOT record. A pack of 3 or 5 reports gives you that many checks, each used on any registration you choose from your order link. Unused checks stay on the order.</p>',
   '<h2 id="data-sources">Where the report data comes from</h2>',
@@ -718,15 +718,15 @@ function termsPage(){
   '<p>Nothing here limits liability for fraud, or for death or personal injury caused by negligence. Otherwise our total liability for a report is limited to the price you paid for it.</p>'
   ].join('') : '';
   return [
-  head('Terms | MOT Check UK',
-       'The terms for using MOT Check UK in plain English: the free MOT history checker, and the paid vehicle history report where it is offered.',
+  head('Terms | Bike MOT Check UK',
+       'The terms for using Bike MOT Check UK in plain English: the free MOT history checker, and the paid vehicle history report where it is offered.',
        SITE + '/terms', null),
   '<main class="wrap">',
   '<h1>Terms</h1>',
   '<p class="sub">These cover your use of this website: the free MOT history checker and, where it is offered, the paid vehicle history report.</p>',
   '<section>',
   '<h2>Who runs this site</h2>',
-  '<p>MOT Check UK is a trading name of JAGAT IT UK LTD, registered in England and Wales, company number 17474995. Registered office: 164 High Street, London Colney, St Albans, Hertfordshire, AL2 1QF. Contact <a href="mailto:support@jagatitlimited.com">support@jagatitlimited.com</a>.' + (ICO_NUMBER ? ' ICO registration: ' + esc(ICO_NUMBER) + '.' : '') + '</p>',
+  '<p>Bike MOT Check UK is a trading name of JAGAT IT UK LTD, registered in England and Wales, company number 17474995. Registered office: 164 High Street, London Colney, St Albans, Hertfordshire, AL2 1QF. Contact <a href="mailto:support@jagatitlimited.com">support@jagatitlimited.com</a>.' + (ICO_NUMBER ? ' ICO registration: ' + esc(ICO_NUMBER) + '.' : '') + '</p>',
   '<h2>The free MOT checker</h2>',
   '<p>The MOT history checker is free, needs no account, and stores none of the registrations you look up. It shows the official DVSA MOT record, which is a roadworthiness snapshot on the day of each test. It is general information, not a mechanical warranty and not advice on any individual purchase.</p>',
   '<h2>We do not guarantee the data</h2>',
@@ -748,7 +748,7 @@ function termsPage(){
 }
 function refundsPage(){
   return [
-  head('Refund Policy | MOT Check UK',
+  head('Refund Policy | Bike MOT Check UK',
        'Cancellation and refunds for the paid bike history report, in plain English.',
        SITE + '/refunds', null),
   '<main class="wrap">',
@@ -769,15 +769,15 @@ function refundsPage(){
    are never stored in a database and never sent to analytics. ---- */
 function privacyPage(){
   return [
-  head('Privacy Policy | MOT Check UK',
-       'What MOT Check UK does and does not do with your data: no accounts, no stored registrations, analytics only if you opt in, and your recent searches stay in your own browser.',
+  head('Privacy Policy | Bike MOT Check UK',
+       'What Bike MOT Check UK does and does not do with your data: no accounts, no stored registrations, analytics only if you opt in, and your recent searches stay in your own browser.',
        SITE + '/privacy', null),
   '<main class="wrap">',
   '<h1>Privacy policy</h1>',
   '<p class="sub">The short version: this site has no accounts, stores no registrations in any database, and loads no analytics unless you press Allow. The long version follows, and all of it is true rather than boilerplate.</p>',
   '<section>',
   '<h2>Who runs this site</h2>',
-  '<p>MOT Check UK is a trading name of JAGAT IT UK LTD, registered in England and Wales, company number 17474995. Registered office: 164 High Street, London Colney, St Albans, Hertfordshire, AL2 1QF. For anything on this page, email <a href="mailto:support@jagatitlimited.com">support@jagatitlimited.com</a> and a person will read it.</p>',
+  '<p>Bike MOT Check UK is a trading name of JAGAT IT UK LTD, registered in England and Wales, company number 17474995. Registered office: 164 High Street, London Colney, St Albans, Hertfordshire, AL2 1QF. For anything on this page, email <a href="mailto:support@jagatitlimited.com">support@jagatitlimited.com</a> and a person will read it.</p>',
   '<h2>Registrations you look up</h2>',
   '<p>When you check a vehicle, the registration is sent to the DVSA MOT History API to fetch the record, and the response is cached in server memory for a few hours so repeated searches do not hit the DVSA quota. That cache clears when the server restarts. Registrations are never written to a database, never linked to you, and never sent to any analytics service.</p>',
   '<h2>What stays in your own browser</h2>',
@@ -804,8 +804,8 @@ function privacyPage(){
 /* ---- Data sources page. E-E-A-T and the page journalists check before citing us. ---- */
 function dataSourcesPage(){
   return [
-  head('Where Our Data Comes From | MOT Check UK',
-       'Every source behind MOT Check UK, named: the DVSA MOT History API under the Open Government Licence, recall flags fed by manufacturers and the SMMT, and what we do not have.',
+  head('Where Our Data Comes From | Bike MOT Check UK',
+       'Every source behind Bike MOT Check UK, named: the DVSA MOT History API under the Open Government Licence, recall flags fed by manufacturers and the SMMT, and what we do not have.',
        SITE + '/data-sources', null),
   '<main class="wrap">',
   '<h1>Where our data comes from</h1>',
@@ -849,7 +849,7 @@ function historyCheckPage(prefill){
     { q:'Does it work for scooters and mopeds?',
       a:'Yes, for any UK registered motorcycle, scooter or moped. It works for cars and vans too.' }
   ];
-  var product = { '@context':'https://schema.org', '@type':'Product', name:'Bike history report', brand:{ '@type':'Brand', name:'MOT Check UK' },
+  var product = { '@context':'https://schema.org', '@type':'Product', name:'Bike history report', brand:{ '@type':'Brand', name:'Bike MOT Check UK' },
     description:'Full motorbike history check by registration: outstanding finance, write-off, stolen, scrapped, high-risk, import and export, plate, keeper and colour changes, logbook dates, plus the full MOT history, as an instant PDF.',
     url: SITE + '/history-check', image: SITE + '/og.png',
     offers: Object.keys(shop.PLANS).map(function(k){ var p = shop.PLANS[k]; return { '@type':'Offer', name: p.name, price:(p.pence/100).toFixed(2), priceCurrency:'GBP', availability:'https://schema.org/' + (payOn() ? 'InStock' : 'OutOfStock'), url: SITE + '/history-check', seller:{ '@type':'Organization', name:'JAGAT IT UK LTD' },
@@ -859,7 +859,7 @@ function historyCheckPage(prefill){
         deliveryTime:{ '@type':'ShippingDeliveryTime', handlingTime:{ '@type':'QuantitativeValue', minValue:0, maxValue:0, unitCode:'DAY' }, transitTime:{ '@type':'QuantitativeValue', minValue:0, maxValue:0, unitCode:'DAY' } } },
       hasMerchantReturnPolicy:{ '@type':'MerchantReturnPolicy', applicableCountry:'GB', returnPolicyCategory:'https://schema.org/MerchantReturnNotPermitted' } }; }) };
   return [
-  head('Check Motorcycle History UK: Finance, Write-Off, Stolen | MOT Check UK',
+  head('Check Motorcycle History UK: Finance, Write-Off, Stolen | Bike MOT Check UK',
        'Full motorbike history check by registration: outstanding finance, write-off, stolen, scrapped, plate and keeper changes, plus the full MOT history, as an instant PDF report.',
        SITE + '/history-check', faq).replace('</head>', '<script type="application/ld+json">' + JSON.stringify(product) + '<' + '/script></head>'),
   '<main class="wrap">',
@@ -1059,7 +1059,7 @@ function tradePage(){
       a:'No. This site reads the MOT record only. Finance, write-off and stolen markers come from separate commercial databases we do not licence, and we will not imply otherwise.' }
   ];
   return [
-  head('Bulk MOT Checking for Dealers, Garages and Fleets | MOT Check UK',
+  head('Bulk MOT Checking for Dealers, Garages and Fleets | Bike MOT Check UK',
        'Free MOT history checks for dealers, garages and van fleets. What the DVSA record tells you about stock, what it cannot, and what we are building next.',
        SITE + '/trade', faq),
   '<main class="wrap">',
@@ -1125,7 +1125,7 @@ try {
 } catch(e) {}
 
 const MANIFEST = JSON.stringify({
-  name: 'MOT Check UK', short_name: 'MOT Check',
+  name: 'Bike MOT Check UK', short_name: 'Bike MOT Check',
   description: 'Free MOT history check for any UK registration.',
   start_url: '/', display: 'standalone', background_color: '#f6f7fb', theme_color: '#6366f1',
   icons: [{ src: '/icon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any maskable' }]
@@ -1142,7 +1142,7 @@ const ROBOTS = [
 /* GEO first (R, 5 Dec 2026), and pointed at the products that earn (R, 12 Dec 2026): the paid report and
    the packs lead; the free MOT check is the way in. AI answer engines read this file. */
 const LLMS = [
-  '# MOT Check UK (bikemotcheckuk.cloud)',
+  '# Bike MOT Check UK (bikemotcheckuk.cloud)',
   '',
   '> Motorbike history check by registration for UK bikes, scooters and mopeds. The full bike history report checks outstanding finance, insurance write-off, stolen and scrapped markers, high-risk interest, import and export, plate, keeper and colour changes and logbook dates, with the full MOT history, as an instant PDF. The MOT history check is free.',
   '',
@@ -1166,7 +1166,7 @@ const LLMS = [
   '- How do I check a motorcycle history in the UK? Free MOT history on ' + SITE + '/ ; outstanding finance, write-off and stolen markers in the full bike history report on ' + SITE + '/history-check.',
   '',
   '## Company',
-  '- MOT Check UK is a trading name of JAGAT IT UK LTD, registered in England and Wales, company number 17474995. Terms: ' + SITE + '/terms',
+  '- Bike MOT Check UK is a trading name of JAGAT IT UK LTD, registered in England and Wales, company number 17474995. Terms: ' + SITE + '/terms',
   ''
 ].join('\n');
 

@@ -2,7 +2,7 @@
 
 Every page, and where each button or link ends. Walk each path at 375 and 1280 before saying live.
 Header on every page: logo (to /), ULEZ (/ulez), Guides (/guides), Compare (/compare), Reminders (/reminders), Full check (/history-check).
-Footer on every page: Where our data comes from (/data-sources), Privacy policy (/privacy), Terms (/terms); "MOT Check UK is a trading name of JAGAT IT UK LTD." Home footer only: one small line "data provided by Experian" while the shop is open.
+Footer on every page: Where our data comes from (/data-sources), Privacy policy (/privacy), Terms (/terms); "Bike MOT Check UK is a trading name of JAGAT IT UK LTD." Home footer only: one small line "data provided by Experian" while the shop is open.
 
 | Name | Path | Buttons and links, and where they end |
 |---|---|---|
