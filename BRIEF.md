@@ -38,7 +38,16 @@ Owner: Manager (15 Dec 2026). The old "Bike MOT Check (veh-bike-mot-check)" sess
 3. GEO: llms.txt and Product/Offer JSON-LD on /history-check are live. 15 Dec 2026: every Offer also carries shippingDetails (0 GBP, 0 day handling and transit, GB) and hasMerchantReturnPolicy (MerchantReturnNotPermitted, GB) for the 14 Dec Search Console Product and Merchant listing issues; the image-web smoke fails if any of the 3 Offers lose them or a rating/review appears (none are real, so none are added). R presses "Validate fix" in Search Console (R-TODO); next, comparison articles in the guides pointing at /history-check.
 4. The server address is still in this public repo's git history; clearing it needs a history rewrite, which is R's call.
 
+## 17 Dec 2026, sales push (Manager subagent)
+- Numbers before: 0 paid orders (/healthz), Google 0 clicks from 337 impressions in 30 days.
+- What blocked a sale: on the free result the pay button sat 6499 px down at 375 (about eight phone screens) and 5993 px at 1280. The free card stacked five stat tiles, flags, chart and ULEZ first, and two full-width blurred pages came before the hooks.
+- PR 32 (live 9833836): free answer card, then the locked block (quick read, two small blurred pages side by side, locked buttons, 5 hooks, pay box), then flags, chart, ULEZ, full history. Pay button now 2834 px at 375, 2133 px at 1280. Home sub line says who it is for. Price and checkout unchanged.
+- PR 33 (live 3571bc2): titles and first lines answer "bike MOT check free", "motorbike MOT history check", "check motorcycle history UK"; FAQ and llms.txt answers; /refunds in the sitemap. IndexNow: 40 sitemap URLs sent, api.indexnow.org 200, Bing 200, Yandex 202.
+- Links in: a bike line on the free result and lower home of veh-mot-check (PR 81), veh-car-check (PR 55), web-mileagecheck (PR 54), web-servicehistory (PR 46), all live.
+- Crawl of every sitemap URL and every internal link: no 404.
+- Not proven: a real buyer paying (no live checkout was opened in this walk, by rule). Open idea: the header brand says "MOT Check UK" on a bike domain (proposal to R, not changed).
+
 ## Rules
 Read `CLAUDE.md`, `AI.md` and `README.md` first. Rules source is JAGAT-IT-UK-LTD/ai-memory `CHARTER.md`.
 
-Last updated: 15 Dec 2026.
+Last updated: 17 Dec 2026.
