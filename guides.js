@@ -65,7 +65,7 @@ var NOTFOUND;
   if (_h.__emo404) { return; }
   _h.__emo404 = true;
   var _orig = _h.createServer;
-  NOTFOUND = '<!doctype html><html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Guide not found | MOT Check UK</title><meta name="robots" content="noindex, follow"><style>body{font:16px/1.6 -apple-system,BlinkMacSystemFont,Segoe UI,Roboto,Helvetica,Arial,sans-serif;margin:0;padding:48px 20px;color:#14201b;background:#f7f9f8}.w{max-width:640px;margin:0 auto}a{color:#0a8f5b}</style></head><body><div class="w"><h1>Guide not found</h1><p>That guide does not exist. It may have been renamed or removed.</p><p><a href="/guides">See all MOT guides</a> or <a href="/">check a vehicle MOT history for free</a>.</p></div></body></html>';
+  NOTFOUND = '<!doctype html><html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Guide not found | Bike MOT Check UK</title><meta name="robots" content="noindex, follow"><style>body{font:16px/1.6 -apple-system,BlinkMacSystemFont,Segoe UI,Roboto,Helvetica,Arial,sans-serif;margin:0;padding:48px 20px;color:#14201b;background:#f7f9f8}.w{max-width:640px;margin:0 auto}a{color:#0a8f5b}</style></head><body><div class="w"><h1>Guide not found</h1><p>That guide does not exist. It may have been renamed or removed.</p><p><a href="/guides">See all MOT guides</a> or <a href="/">check a vehicle MOT history for free</a>.</p></div></body></html>';
   _h.createServer = function(handler){
     var wrapped = function(req, res){
       try {
@@ -144,7 +144,7 @@ const CSS = [
 ".consent .no{background:transparent;color:var(--brand);border:1.5px solid var(--line)}"
 ].join('');
 
-const AUTHOR = "Written by the MOT Check UK team, who built the free MOT history checker on this site. We are not mechanics, so everything here is sourced from DVSA and GOV.UK rather than from opinion.";
+const AUTHOR = "Written by the Bike MOT Check UK team, who built the free MOT history checker on this site. We are not mechanics, so everything here is sourced from DVSA and GOV.UK rather than from opinion.";
 const DISCLAIM = "This guide is general information about the MOT test in England, Scotland and Wales. It is not legal advice and it is not a substitute for a qualified mechanic looking at your vehicle.";
 
 const BUILTIN = [
@@ -525,7 +525,7 @@ function head(title, desc, canon, extra){
  "<link rel='canonical' href='" + canon + "'>",
  "<meta name='robots' content='index,follow,max-image-preview:large,max-snippet:-1'>",
  "<meta property='og:type' content='article'>",
- "<meta property='og:site_name' content='MOT Check UK'>",
+ "<meta property='og:site_name' content='Bike MOT Check UK'>",
  "<meta property='og:title' content='" + esc(title) + "'>",
  "<meta property='og:description' content='" + esc(desc) + "'>",
  "<meta property='og:url' content='" + canon + "'>",
@@ -539,7 +539,7 @@ function head(title, desc, canon, extra){
  "<style>" + CSS + "</style>",
  (extra || ""),
  "</head><body>",
- "<header class='site'><div class='wrap'><a class='brand' href='/'>MOT Check UK</a><a class='cta' href='/'>Free MOT check</a></div></header>",
+ "<header class='site'><div class='wrap'><a class='brand' href='/'>Bike MOT Check UK</a><a class='cta' href='/'>Free MOT check</a></div></header>",
  "<div class='wrap'>"
  ].join('');
 }
@@ -549,7 +549,7 @@ function foot(){
  "<p>Built from the official UK MOT records and GOV.UK guidance. Every source is named on <a href=\"/data-sources\">Where our data comes from</a>. Figures checked August 2026.</p>",
  "<p><a href='/guides'>All guides</a> &middot; <a href='/'>MOT history checker</a></p></footer>",
  "<p>Something wrong or out of date? Email <a href='mailto:support@jagatitlimited.com'>support@jagatitlimited.com</a> and a person will read it.</p>",
- "<p>MOT Check UK is a trading name of JAGAT IT UK LTD, registered in England and Wales, company number 17474995. Registered office: 164 High Street, London Colney, St Albans, Hertfordshire, AL2 1QF.</p>",
+ "<p>Bike MOT Check UK is a trading name of JAGAT IT UK LTD, registered in England and Wales, company number 17474995. Registered office: 164 High Street, London Colney, St Albans, Hertfordshire, AL2 1QF.</p>",
 '<script>' + [
 '(function(){',
 'var K="bmc_consent_v1",G="G-VX0H5Z7VVV";',
@@ -585,8 +585,8 @@ function articleJsonLd(g){
   "headline": g.title, "description": g.desc,
   "image": SITE + "/og.png",
   "datePublished": g.date, "dateModified": g.date,
-  "author": {"@type":"Organization","name":"MOT Check UK","url":SITE},
-  "publisher": {"@type":"Organization","name":"MOT Check UK","url":SITE},
+  "author": {"@type":"Organization","name":"Bike MOT Check UK","url":SITE},
+  "publisher": {"@type":"Organization","name":"Bike MOT Check UK","url":SITE},
   "mainEntityOfPage": SITE + "/guides/" + g.slug,
   "inLanguage":"en-GB"
  };
@@ -620,10 +620,10 @@ function fmtChecked(d){
 }
 function guidePage(g){
  return [
-  head(g.title + " | MOT Check UK", g.desc, SITE + "/guides/" + g.slug, articleJsonLd(g)),
+  head(g.title + " | Bike MOT Check UK", g.desc, SITE + "/guides/" + g.slug, articleJsonLd(g)),
   "<p class='meta'><a href='/'>Home</a> &rsaquo; <a href='/guides'>Guides</a></p>",
   "<h1>" + esc(g.title) + "</h1>",
-  "<p class='meta'>By the MOT Check UK team &middot; Published " + (fmtDate(g.date) || '21 August 2026') + " &middot; " + g.mins + " min read &middot; Figures checked " + fmtChecked(g.date) + "</p>",
+  "<p class='meta'>By the Bike MOT Check UK team &middot; Published " + (fmtDate(g.date) || '21 August 2026') + " &middot; " + g.mins + " min read &middot; Figures checked " + fmtChecked(g.date) + "</p>",
   g.body,
   "<div class='card'><strong>Check a vehicle now</strong><p class='meta'>Free, no sign up. Full MOT history, mileage chart and an automatic buyer report from DVSA data.</p><p><a class='cta' href='/'>Run a free MOT check</a></p></div>",
   related(g.slug),
@@ -632,7 +632,7 @@ function guidePage(g){
  ].join('');
 }
 function indexPage(){
- var h = head("MOT Guides for UK Drivers and Buyers | MOT Check UK",
+ var h = head("MOT Guides for UK Drivers and Buyers | Bike MOT Check UK",
   "Plain English guides to the UK MOT: what fails, what the defect categories mean, the rules and fines, and how to spot a clocked car.",
   SITE + "/guides", "");
  h += "<p class='meta'><a href='/'>Home</a> &rsaquo; Guides</p>";

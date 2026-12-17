@@ -1,6 +1,6 @@
-# MOT Check UK, Product Requirements Document
+# Bike MOT Check UK, Product Requirements Document
 
-তারিখ ৩০ অক্টোবর ২০২৬। মালিক Ruhul Amin। কোম্পানি JAGAT IT UK LTD (company number 17474995, ICO ZC257468)। Brand "MOT Check UK", কখনো "Bike MOT Check UK" না। Repo `JAGAT-IT-UK-LTD/veh-bike-mot-check` (default branch `main`, **public**), folder `~/ruhul-app-devo/bikemotcheck`। Live `https://bikemotcheckuk.cloud`। Domain বদলের প্রশ্ন বন্ধ, ৩১ আগস্ট ২০২৬ এ R এর সিদ্ধান্ত।
+তারিখ ৩০ অক্টোবর ২০২৬। মালিক Ruhul Amin। কোম্পানি JAGAT IT UK LTD (company number 17474995, ICO ZC257468)। Brand "Bike MOT Check UK", কখনো "Bike MOT Check UK" না। Repo `JAGAT-IT-UK-LTD/veh-bike-mot-check` (default branch `main`, **public**), folder `~/ruhul-app-devo/bikemotcheck`। Live `https://bikemotcheckuk.cloud`। Domain বদলের প্রশ্ন বন্ধ, ৩১ আগস্ট ২০২৬ এ R এর সিদ্ধান্ত।
 
 Repo public, তাই এখানে কোনো key, server ঠিকানা বা ব্যক্তিগত email লেখা হবে না।
 

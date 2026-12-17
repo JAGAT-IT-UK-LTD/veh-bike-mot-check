@@ -48,7 +48,7 @@ var real = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'oneauto-
 
   console.log('\nThe Stripe checkout request.');
   var cp = shop.checkoutParams('H220COU', 'three', 'a'.repeat(32), 'buyer@example.com');
-  ok('the buyer sees the brand, not the account name GB', cp['branding_settings[display_name]'] === 'MOT Check UK');
+  ok('the buyer sees the brand, not the account name GB', cp['branding_settings[display_name]'] === 'Bike MOT Check UK');
   ok('no payment_method_types (the GB account refuses it)', !Object.keys(cp).some(function(k){ return /payment_method_types/.test(k); }));
   ok('the pack charges £9.99 and is tagged for this site', cp['line_items[0][price_data][unit_amount]'] === '999' && cp['metadata[site]'] === 'bikemotcheck');
 

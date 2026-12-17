@@ -19,7 +19,7 @@ var INK = '#000000', GREY = '#4b5563', LINE = '#cfd3dc', GREEN = '#166534', AMBE
 var PAGE_W = 595.28, PAGE_H = 841.89, MARGIN = 42, TOP = 58, FOOT_H = 50, W = PAGE_W - MARGIN * 2, PAD = 10;
 
 var COMPANY = { legal: 'JAGAT IT UK LTD', number: '17474995', ico: 'ZC257468', office: '164 High Street, London Colney, St Albans, Hertfordshire, AL2 1QF' };
-var BRAND = 'MOT Check UK';
+var BRAND = 'Bike MOT Check UK';
 var TITLE = 'Bike History Report';
 function companyLine(){ return BRAND + ' is a trading name of ' + COMPANY.legal + ', registered in England and Wales, company number ' + COMPANY.number + '.'; }
 

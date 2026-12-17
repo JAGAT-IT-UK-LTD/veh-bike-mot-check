@@ -410,7 +410,7 @@ function render(v, reg){
   var a = analyse(v);
   var r = String(v.registration||reg||'').toUpperCase();
   var name = (String(v.make||'') + ' ' + String(v.model||'')).trim();
-  document.title = r + ' MOT history, mileage and failures | MOT Check UK';
+  document.title = r + ' MOT history, mileage and failures | Bike MOT Check UK';
   out.innerHTML = reportHtml(v, a);
   loadLocked(out, r);
   pushRecent(r, name);
@@ -577,7 +577,7 @@ function gaPage(){
   window.gtag('event', 'page_view', {
     page_location: location.origin + p,
     page_path: p,
-    page_title: p === '/check' ? 'Vehicle check | MOT Check UK' : document.title
+    page_title: p === '/check' ? 'Vehicle check | Bike MOT Check UK' : document.title
   });
 }
 function loadGA(){

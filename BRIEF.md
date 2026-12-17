@@ -45,7 +45,11 @@ Owner: Manager (15 Dec 2026). The old "Bike MOT Check (veh-bike-mot-check)" sess
 - PR 33 (live 3571bc2): titles and first lines answer "bike MOT check free", "motorbike MOT history check", "check motorcycle history UK"; FAQ and llms.txt answers; /refunds in the sitemap. IndexNow: 40 sitemap URLs sent, api.indexnow.org 200, Bing 200, Yandex 202.
 - Links in: a bike line on the free result and lower home of veh-mot-check (PR 81), veh-car-check (PR 55), web-mileagecheck (PR 54), web-servicehistory (PR 46), all live.
 - Crawl of every sitemap URL and every internal link: no 404.
-- Not proven: a real buyer paying (no live checkout was opened in this walk, by rule). Open idea: the header brand says "MOT Check UK" on a bike domain (proposal to R, not changed).
+- Not proven: a real buyer paying (no live checkout was opened in this walk, by rule). Header brand: renamed, see 17 Dec rename below.
+
+## 17 Dec 2026, brand rename (R said yes)
+- Brand is now "Bike MOT Check UK" everywhere: header, titles, og:site_name, schema.org Organization/WebSite/Brand, footer trading line, Terms, Privacy, Refunds, Data sources, guides, llms.txt, manifest (short name "Bike MOT Check"), receipt email fallback sender, PDF report, Stripe Checkout display name per session. GEO titles kept. Price and checkout logic unchanged.
+- The Stripe account itself is the shared GB account (acct_1Uje6rBVCyX961Fp); its account-level name is set by the Manager, not here.
 
 ## Rules
 Read `CLAUDE.md`, `AI.md` and `README.md` first. Rules source is JAGAT-IT-UK-LTD/ai-memory `CHARTER.md`.

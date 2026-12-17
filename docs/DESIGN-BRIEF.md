@@ -1,4 +1,4 @@
-# MOT Check UK, Design Brief
+# Bike MOT Check UK, Design Brief
 
 তারিখ ৩০ অক্টোবর ২০২৬। নতুন design live এর আগে `/preview/glass`, R এর হ্যাঁ তারপর live।
 
@@ -17,7 +17,7 @@
 
 ## ৩. Layout (web-evbattery নমুনা)
 
-1. Logo SVG, ছোট wordmark "MOT Check UK"।
+1. Logo SVG, ছোট wordmark "Bike MOT Check UK"।
 2. ছোট headline।
 3. কাজের animation: mileage line আঁকা হচ্ছে, test এর বিন্দু জ্বলছে।
 4. Plate input।
@@ -43,7 +43,7 @@ Reduced motion এ বন্ধ, রঙের সাথে লেখা, tap tar
 
 ## ৮. Footer
 
-"MOT Check UK is a trading name of Jagat IT UK Ltd, registered in England and Wales, company number 17474995", সাথে registered office address (company-hq এর `legal/COMPANY-FACTS.md`), privacy আর data sources link।
+"Bike MOT Check UK is a trading name of Jagat IT UK Ltd, registered in England and Wales, company number 17474995", সাথে registered office address (company-hq এর `legal/COMPANY-FACTS.md`), privacy আর data sources link।
 
 ## ৯. Preview link
 
