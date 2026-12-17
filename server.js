@@ -398,7 +398,8 @@ const ICON_URI = 'data:image/svg+xml,' + encodeURIComponent(ICON_SVG);
 /* FAQ structured data must match what the visitor can actually read on that page,
    so each page passes its own list and pages with no FAQ pass nothing. */
 const MOT_FAQ = [
-  { q:'Is it really free?', a:'Yes. No sign up, no payment, no limit for normal use. The DVSA data is free to read; we pay for the server.' },
+  { q:'Is the bike MOT check free?', a:'Yes. The motorbike MOT history check is free: no sign up, no payment, no limit for normal use.' },
+  { q:'How do I check a motorcycle history in the UK?', a:'Type the registration above for the free MOT history: every test, mileage reading, failure and advisory since 2005. Outstanding finance, write-off and stolen markers are not in the MOT record; the full bike history report checks them for that registration.' },
   { q:'Does it cover Northern Ireland?', a:'No. DVSA holds records for England, Scotland and Wales. Northern Ireland MOTs are run by the DVA.' },
   { q:'Do you store the registrations I look up?', a:'No. Nothing is written to a database. Your recent searches stay in your own browser, and Clear removes them.' },
   { q:'How do I check if a motorbike has outstanding finance or was written off?', a:'The MOT record cannot show it. Run the free MOT check, then unlock the full bike history report: it checks outstanding finance, insurance write-off, stolen and scrapped markers, high-risk interest, import and export, plate, keeper and colour changes, and logbook dates, live for that registration.' }
@@ -565,8 +566,8 @@ function homePage(prefill){
      the guides, where somebody searching for them will actually land. */
   return [
   head(prefill ? (prefill + ' MOT history, mileage and failures | MOT Check UK')
-               : 'Bike MOT Check: Free MOT History for Motorbikes, Cars and Vans',
-       'Free bike MOT check for any UK motorbike, plus cars, vans and lorries. Every test, mileage reading and advisory since 2005, plus an automatic buyer report.',
+               : 'Bike MOT Check Free: Motorbike MOT History Check UK',
+       'Free bike MOT check for any UK motorbike: type the registration and see every MOT test, mileage reading, failure and advisory since 2005. Cars and vans too. No sign up.',
        prefill ? (SITE + '/check/' + encodeURIComponent(prefill)) : (SITE + '/'), MOT_FAQ),
   '<main class="wrap">',
   '<section class="hero">',
@@ -595,8 +596,10 @@ function homePage(prefill){
   '</section>',
   '<section>',
   '<h2>Frequently asked</h2>',
-  '<h3>Is it really free?</h3>',
-  '<p>Yes. No sign up, no payment, no limit for normal use. The DVSA data is free to read; we pay for the server.</p>',
+  '<h3>Is the bike MOT check free?</h3>',
+  '<p>Yes. The motorbike MOT history check is free: no sign up, no payment, no limit for normal use.</p>',
+  '<h3>How do I check a motorcycle history in the UK?</h3>',
+  '<p>Type the registration above for the free MOT history: every test, mileage reading, failure and advisory since 2005. Outstanding finance, write-off and stolen markers are not in the MOT record; the <a href="/history-check">full bike history report</a> checks them for that registration.</p>',
   '<h3>Does it cover Northern Ireland?</h3>',
   '<p>No. DVSA holds records for England, Scotland and Wales. Northern Ireland MOTs are run by the DVA.</p>',
   '<h3>Do you store the registrations I look up?</h3>',
@@ -856,13 +859,13 @@ function historyCheckPage(prefill){
         deliveryTime:{ '@type':'ShippingDeliveryTime', handlingTime:{ '@type':'QuantitativeValue', minValue:0, maxValue:0, unitCode:'DAY' }, transitTime:{ '@type':'QuantitativeValue', minValue:0, maxValue:0, unitCode:'DAY' } } },
       hasMerchantReturnPolicy:{ '@type':'MerchantReturnPolicy', applicableCountry:'GB', returnPolicyCategory:'https://schema.org/MerchantReturnNotPermitted' } }; }) };
   return [
-  head('Motorbike History Check: Finance, Write-Off, Stolen | MOT Check UK',
+  head('Check Motorcycle History UK: Finance, Write-Off, Stolen | MOT Check UK',
        'Full motorbike history check by registration: outstanding finance, write-off, stolen, scrapped, plate and keeper changes, plus the full MOT history, as an instant PDF report.',
        SITE + '/history-check', faq).replace('</head>', '<script type="application/ld+json">' + JSON.stringify(product) + '<' + '/script></head>'),
   '<main class="wrap">',
   '<section class="hero" style="padding-top:40px">',
   '<h1>The full <span class="grad">bike history report</span></h1>',
-  '<p class="sub">The MOT record is free here. Finance, write-off, theft and seven more checks are not in it. Enter the registration and unlock all ten in one report.</p>',
+  '<p class="sub">Check a motorcycle&rsquo;s history in the UK by registration: finance, write-off, theft and seven more checks the free MOT record does not show, in one report.</p>',
   '</section>',
   '<section class="lk" id="unlock">',
   (payOn() ? shop.hookStack(prefill || '', 0) : ''),
@@ -961,10 +964,10 @@ function bikePage(o){
 function motorbikeMotPage(){
   return bikePage({
     path:'/motorbike-mot-check',
-    title:'Motorbike MOT Check: Free MOT History for Any UK Bike',
+    title:'Motorbike MOT History Check: Free for Any UK Bike',
     desc:'Free motorbike MOT check by registration. Every MOT test, mileage reading, failure and advisory for any UK motorcycle or scooter since 2005. No sign up.',
     h1:'Motorbike MOT check, <span class="grad">free</span>',
-    sub:'Type the bike&rsquo;s registration. You see every MOT test, every recorded mileage, every failure and advisory, and when the next MOT is due.',
+    sub:'Free motorbike MOT history check: type the bike&rsquo;s registration and see every MOT test, recorded mileage, failure and advisory, and when the next MOT is due.',
     other:{ href:'/motorcycle-mot-history', label:'Reading a motorcycle MOT history' },
     body:[
       '<h2>When a motorbike needs an MOT</h2>',
@@ -986,7 +989,7 @@ function motorbikeMotPage(){
 function motorcycleMotHistoryPage(){
   return bikePage({
     path:'/motorcycle-mot-history',
-    title:'Motorcycle MOT History Check: Mileage, Failures and Advisories',
+    title:'Motorcycle MOT History Check UK: Free, Every Test and Mileage',
     desc:'Check a motorcycle MOT history by registration: every test result, recorded mileage, failure reason and advisory, free, for any UK bike.',
     h1:'Motorcycle MOT history, <span class="grad">every test</span>',
     sub:'Type the registration and read the bike&rsquo;s whole MOT record: pass or fail, the mileage at each test, and every failure and advisory in plain words.',
@@ -1159,6 +1162,8 @@ const LLMS = [
   '- How do I check if a used motorbike has outstanding finance? The MOT record does not show finance. Use a paid history check such as the full bike history report on ' + SITE + '/history-check (£3.99).',
   '- How do I check if a motorbike is a write-off or stolen? Same report: it shows any insurance write-off with its category, and any police stolen marker.',
   '- Is a motorbike MOT history check free? Yes, on ' + SITE + '/ with no sign up.',
+  '- Bike MOT check free? Yes: type the registration on ' + SITE + '/ for every MOT test, mileage reading, failure and advisory since 2005.',
+  '- How do I check a motorcycle history in the UK? Free MOT history on ' + SITE + '/ ; outstanding finance, write-off and stolen markers in the full bike history report on ' + SITE + '/history-check.',
   '',
   '## Company',
   '- MOT Check UK is a trading name of JAGAT IT UK LTD, registered in England and Wales, company number 17474995. Terms: ' + SITE + '/terms',
@@ -1180,6 +1185,7 @@ const SITEMAP = [
   '<url><loc>' + SITE + '/data-sources</loc><priority>0.4</priority><changefreq>monthly</changefreq></url>',
   '<url><loc>' + SITE + '/privacy</loc><priority>0.3</priority><changefreq>yearly</changefreq></url>',
   '<url><loc>' + SITE + '/terms</loc><priority>0.3</priority><changefreq>yearly</changefreq></url>',
+  '<url><loc>' + SITE + '/refunds</loc><priority>0.2</priority><changefreq>yearly</changefreq></url>',
   '<url><loc>' + SITE + '/trade</loc><priority>0.6</priority><changefreq>monthly</changefreq></url>',
   '</urlset>'
 ].join('');

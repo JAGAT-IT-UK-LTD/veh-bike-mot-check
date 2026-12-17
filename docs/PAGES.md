@@ -21,7 +21,7 @@ Footer on every page: Where our data comes from (/data-sources), Privacy policy 
 | Recalls | /recalls | Plate box, result in place. |
 | Guides | /guides/... | Static guides container (motguides). Links back to /. |
 | Terms | /terms | Sale terms, data sources (#data-sources), cancellation (#cancel), link to /refunds. Company number and address here. |
-| Cancellation and refunds | /refunds | Legal text only. Links to /terms. |
+| Cancellation and refunds | /refunds | Legal text only. Links to /terms. In the sitemap since 17 Dec 2026. |
 | Privacy | /privacy | Paid section (email, Stripe, supplier, 12 months). Company number and address here. |
 | Where our data comes from | /data-sources | Link to /history-check and /terms#data-sources. |
 | llms.txt | /llms.txt | For AI answer engines: paid report and packs first. |
