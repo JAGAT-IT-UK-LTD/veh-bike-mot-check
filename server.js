@@ -341,6 +341,8 @@ const CSS = [
 '.stat .k{font-size:12px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--mut)}',
 '.stat .v{font-size:26px;font-weight:800;letter-spacing:-.03em;margin-top:3px;line-height:1.15}',
 '.stat .n{font-size:12.5px;color:var(--mut);margin-top:2px}',
+/* Phones: five stat tiles stacked one per row pushed the pay step far down; two per row halves that. */
+'@media(max-width:560px){.stats{grid-template-columns:1fr 1fr;gap:8px}.stat{padding:10px 12px}.stat .v{font-size:22px}}',
 '.v.ok{color:var(--ok)}.v.warn{color:var(--warn)}.v.bad{color:var(--bad)}',
 '.cd{display:flex;align-items:center;gap:16px;flex-wrap:wrap}',
 '.ring{position:relative;width:104px;height:104px;flex:0 0 auto}',
@@ -571,7 +573,7 @@ function homePage(prefill){
   '<h1>Check any UK bike&rsquo;s<br><span class="grad">MOT history, free</span></h1>',
   /* SALES-HOOKS place 1: one hook line under the title, as a highlighted pill, no price on the home page (R). */
   (payOn() ? '<p class="homehook">A clean MOT does not show finance or a write-off.</p>' : ''),
-  '<p class="sub">Every test, mileage reading and advisory since 2005. Motorbikes, cars, vans and lorries.</p>',
+  '<p class="sub">For anyone buying a used motorbike: every MOT test, mileage reading and advisory since 2005, from the plate.</p>',
   searchBlock(prefill),
   '<p class="meta" style="margin-top:14px">Checking a bike? <a href="/motorbike-mot-check">Motorbike MOT check</a> &middot; <a href="/motorcycle-mot-history">Motorcycle MOT history</a></p>',
   '<div class="trust"><span>Official DVSA data</span><span>No sign up</span><span>Free</span></div>',

@@ -347,7 +347,10 @@ function reportHtml(v, a){
   h += '</div>';
   var sc = null; try{ sc = scoreOf(v, a); }catch(e){}
   h += stats(a, sc);
-  h += '<h3>Buyer report</h3>';
+  /* The free answer ends here. loadLocked puts the hook stack and the pay box straight under this card,
+     so on a 375 phone the pay button is about two screens down, not eight (17 Dec 2026). */
+  h += '</section><section class="card">';
+  h += '<h3 style="margin-top:0">Buyer report</h3>';
   flagsOf(a, v).forEach(function(f){
     h += '<div class="flag"><span class="dot d-' + f.c + '"></span><div><strong>' + esc(f.t) + '</strong><p class="meta">' + esc(f.d) + '</p></div></div>';
   });
@@ -426,15 +429,7 @@ function loadLocked(out, reg){
     box.innerHTML = html;
     var first = out.querySelector('section.card');
     if(first && first.nextSibling) out.insertBefore(box, first.nextSibling); else out.appendChild(box);
-    /* SALES-HOOKS place 2: the very next thing after the free answer is the count and a way to the report. */
-    var head = out.querySelector('.vhead');
-    var q = box.querySelector('.lk-quick p');
-    if(head && q){
-      var j = document.createElement('a');
-      j.className = 'lk-jump'; j.href = '#unlock';
-      j.innerHTML = esc(q.textContent.split(':')[0]) + '.<br><span>See your full report</span>';
-      head.parentNode.insertBefore(j, head.nextSibling);
-    }
+    /* SALES-HOOKS place 2: the locked block itself now sits straight under the free answer card. */
     if(location.hash === '#unlock'){ var u = document.getElementById('unlock'); if(u) u.scrollIntoView({ behavior:'smooth' }); }
   }).catch(function(){});
 }
