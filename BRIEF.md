@@ -51,7 +51,11 @@ Owner: Manager (15 Dec 2026). The old "Bike MOT Check (veh-bike-mot-check)" sess
 - Brand is now "Bike MOT Check UK" everywhere: header, titles, og:site_name, schema.org Organization/WebSite/Brand, footer trading line, Terms, Privacy, Refunds, Data sources, guides, llms.txt, manifest (short name "Bike MOT Check"), receipt email fallback sender, PDF report, Stripe Checkout display name per session. GEO titles kept. Price and checkout logic unchanged.
 - The Stripe account itself is the shared GB account (acct_1Uje6rBVCyX961Fp); its account-level name is set by the Manager, not here.
 
+## 18 Dec 2026, price on the home page (R withdrew "price only at the pay step")
+- Home shows the real price from shop.PLANS: a highlighted £3.99 line under the trust badges, the card button reads "Get the full bike history report, £3.99", pack prices under it. Shown only while the shop is open.
+- Home JSON-LD now carries the same report Product as /history-check (one Offer per plan: 3.99, 9.99, 14.99 GBP, InStock, url /history-check), placed first. The free WebApplication Offer (0) stays, since the MOT check is free. Checkout and prices unchanged.
+
 ## Rules
 Read `CLAUDE.md`, `AI.md` and `README.md` first. Rules source is JAGAT-IT-UK-LTD/ai-memory `CHARTER.md`.
 
-Last updated: 17 Dec 2026.
+Last updated: 18 Dec 2026.
