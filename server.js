@@ -295,6 +295,7 @@ const CSS = [
 '.grad{background:linear-gradient(100deg,var(--i1),var(--i2) 45%,var(--i3));-webkit-background-clip:text;background-clip:text;color:transparent}',
 '.sub{font-size:clamp(16px,2.1vw,19px);color:var(--mut);max-width:640px;margin:0 auto 26px}',
 '.trust{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:20px 0 0}',
+'.homeprice{margin:14px auto 0;max-width:520px;font-size:15px;line-height:1.45;color:var(--ink)}.homeprice strong{background:#fde68a;color:#14171f;border-radius:8px;padding:1px 8px;font-weight:800}',
 '.trust span{font-size:13px;font-weight:600;color:var(--mut);background:var(--glass);border:1px solid var(--line);',
 'padding:6px 12px;border-radius:99px;backdrop-filter:blur(8px)}',
 'form.search{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin:0 auto;max-width:640px}',
@@ -432,6 +433,20 @@ function jsonLd(faqList){
  return '<script type="application/ld+json">' + JSON.stringify(o) + '<' + '/script>'; }).join('');
 }
 
+/* The paid report as a Product with one Offer per plan, prices straight from shop.PLANS (what Stripe charges).
+   Used on /history-check and, while the shop is open, on the home page so Google and AI see the same price the page shows. */
+function reportProductLd(){
+  return { '@context':'https://schema.org', '@type':'Product', name:'Bike history report', brand:{ '@type':'Brand', name:'Bike MOT Check UK' },
+    description:'Full motorbike history check by registration: outstanding finance, write-off, stolen, scrapped, high-risk, import and export, plate, keeper and colour changes, logbook dates, plus the full MOT history, as an instant PDF.',
+    url: SITE + '/history-check', image: SITE + '/og.png',
+    offers: Object.keys(shop.PLANS).map(function(k){ var p = shop.PLANS[k]; return { '@type':'Offer', name: p.name, price:(p.pence/100).toFixed(2), priceCurrency:'GBP', availability:'https://schema.org/' + (payOn() ? 'InStock' : 'OutOfStock'), url: SITE + '/history-check', seller:{ '@type':'Organization', name:'JAGAT IT UK LTD' },
+      /* Digital report, nothing is posted: free, same day, GB. Google Merchant listings ask for both fields on every Offer. */
+      shippingDetails:{ '@type':'OfferShippingDetails', shippingRate:{ '@type':'MonetaryAmount', value:0, currency:'GBP' },
+        shippingDestination:{ '@type':'DefinedRegion', addressCountry:'GB' },
+        deliveryTime:{ '@type':'ShippingDeliveryTime', handlingTime:{ '@type':'QuantitativeValue', minValue:0, maxValue:0, unitCode:'DAY' }, transitTime:{ '@type':'QuantitativeValue', minValue:0, maxValue:0, unitCode:'DAY' } } },
+      hasMerchantReturnPolicy:{ '@type':'MerchantReturnPolicy', applicableCountry:'GB', returnPolicyCategory:'https://schema.org/MerchantReturnNotPermitted' } }; }) };
+}
+function reportProductScript(){ return '<script type="application/ld+json">' + JSON.stringify(reportProductLd()) + '<' + '/script>'; }
 function head(title, desc, canon, faqList){
   return [
   '<!doctype html><html lang="en-GB"><head><meta charset="utf-8">',
@@ -568,22 +583,25 @@ function homePage(prefill){
   head(prefill ? (prefill + ' MOT history, mileage and failures | Bike MOT Check UK')
                : 'Bike MOT Check Free: Motorbike MOT History Check UK',
        'Free bike MOT check for any UK motorbike: type the registration and see every MOT test, mileage reading, failure and advisory since 2005. Cars and vans too. No sign up.',
-       prefill ? (SITE + '/check/' + encodeURIComponent(prefill)) : (SITE + '/'), MOT_FAQ),
+       prefill ? (SITE + '/check/' + encodeURIComponent(prefill)) : (SITE + '/'), MOT_FAQ)
+    .replace('<script type="application/ld+json">', function(m){ return (payOn() ? reportProductScript() : '') + m; }),
   '<main class="wrap">',
   '<section class="hero">',
   '<h1>Check any UK bike&rsquo;s<br><span class="grad">MOT history, free</span></h1>',
-  /* SALES-HOOKS place 1: one hook line under the title, as a highlighted pill, no price on the home page (R). */
+  /* SALES-HOOKS place 1: one hook line under the title, as a highlighted pill. Price shown on the home page since 18 Dec 2026 (R). */
   (payOn() ? '<p class="homehook">A clean MOT does not show finance or a write-off.</p>' : ''),
   '<p class="sub">For anyone buying a used motorbike: every MOT test, mileage reading and advisory since 2005, from the plate.</p>',
   searchBlock(prefill),
   '<p class="meta" style="margin-top:14px">Checking a bike? <a href="/motorbike-mot-check">Motorbike MOT check</a> &middot; <a href="/motorcycle-mot-history">Motorcycle MOT history</a></p>',
   '<div class="trust"><span>Official DVSA data</span><span>No sign up</span><span>Free</span></div>',
+  (payOn() ? '<p class="homeprice">MOT history free. Full bike history report (finance, write-off, stolen) <strong>' + shop.gbp(shop.PLANS.single.pence) + '</strong>. <a href="/history-check">See what it checks</a></p>' : ''),
   '</section>',
   '<div id="out"></div>',
   '<section class="card glass">',
   '<h2 style="margin:0 0 6px;font-size:19px">Finance, write-off and stolen checks</h2>',
   '<p class="meta" style="margin:0 0 12px">The MOT record is free forever. Outstanding finance, insurance write-offs, theft and scrap markers, plate and keeper changes are not in it. ' + (payOn() ? 'The full bike history report checks all ten, live, for the registration you enter.' : 'Our full report on them is not on sale yet.') + '</p>',
-  '<a class="btn" style="text-decoration:none;display:inline-block" href="/history-check">' + (payOn() ? 'Get the full bike history report' : 'About the full report') + '</a>',
+  '<a class="btn" style="text-decoration:none;display:inline-block" href="/history-check">' + (payOn() ? 'Get the full bike history report, ' + shop.gbp(shop.PLANS.single.pence) : 'About the full report') + '</a>',
+  (payOn() ? '<p class="meta" style="margin:10px 0 0">' + shop.gbp(shop.PLANS.single.pence) + ' for one bike. Comparing bikes: ' + shop.PLANS.three.name + ' ' + shop.gbp(shop.PLANS.three.pence) + ', ' + shop.PLANS.five.name + ' ' + shop.gbp(shop.PLANS.five.pence) + '. One payment, no subscription.</p>' : ''),
   '</section>',
   '<section>',
   '<h2>What to look for</h2>',
@@ -849,19 +867,10 @@ function historyCheckPage(prefill){
     { q:'Does it work for scooters and mopeds?',
       a:'Yes, for any UK registered motorcycle, scooter or moped. It works for cars and vans too.' }
   ];
-  var product = { '@context':'https://schema.org', '@type':'Product', name:'Bike history report', brand:{ '@type':'Brand', name:'Bike MOT Check UK' },
-    description:'Full motorbike history check by registration: outstanding finance, write-off, stolen, scrapped, high-risk, import and export, plate, keeper and colour changes, logbook dates, plus the full MOT history, as an instant PDF.',
-    url: SITE + '/history-check', image: SITE + '/og.png',
-    offers: Object.keys(shop.PLANS).map(function(k){ var p = shop.PLANS[k]; return { '@type':'Offer', name: p.name, price:(p.pence/100).toFixed(2), priceCurrency:'GBP', availability:'https://schema.org/' + (payOn() ? 'InStock' : 'OutOfStock'), url: SITE + '/history-check', seller:{ '@type':'Organization', name:'JAGAT IT UK LTD' },
-      /* Digital report, nothing is posted: free, same day, GB. Google Merchant listings ask for both fields on every Offer. */
-      shippingDetails:{ '@type':'OfferShippingDetails', shippingRate:{ '@type':'MonetaryAmount', value:0, currency:'GBP' },
-        shippingDestination:{ '@type':'DefinedRegion', addressCountry:'GB' },
-        deliveryTime:{ '@type':'ShippingDeliveryTime', handlingTime:{ '@type':'QuantitativeValue', minValue:0, maxValue:0, unitCode:'DAY' }, transitTime:{ '@type':'QuantitativeValue', minValue:0, maxValue:0, unitCode:'DAY' } } },
-      hasMerchantReturnPolicy:{ '@type':'MerchantReturnPolicy', applicableCountry:'GB', returnPolicyCategory:'https://schema.org/MerchantReturnNotPermitted' } }; }) };
   return [
   head('Check Motorcycle History UK: Finance, Write-Off, Stolen | Bike MOT Check UK',
        'Full motorbike history check by registration: outstanding finance, write-off, stolen, scrapped, plate and keeper changes, plus the full MOT history, as an instant PDF report.',
-       SITE + '/history-check', faq).replace('</head>', '<script type="application/ld+json">' + JSON.stringify(product) + '<' + '/script></head>'),
+       SITE + '/history-check', faq).replace('</head>', reportProductScript() + '</head>'),
   '<main class="wrap">',
   '<section class="hero" style="padding-top:40px">',
   '<h1>The full <span class="grad">bike history report</span></h1>',
