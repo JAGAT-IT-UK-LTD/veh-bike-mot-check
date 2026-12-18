@@ -6,7 +6,7 @@
   "engines": { "node": ">=22.13" },
   "scripts": {
     "start": "node server.js",
-    "test": "node test/history.test.js && node test/paid.test.js && node test/guard.test.js"
+    "test": "node test/history.test.js && node test/paid.test.js && node test/guard.test.js && node test/footer.test.js"
   },
   "dependencies": {
     "@napi-rs/canvas": "^0.1.80",
