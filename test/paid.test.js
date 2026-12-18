@@ -49,7 +49,7 @@ var real = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'oneauto-
   ok('split panel: plain, no blurred pictures, no pdf', !/\/api\/preview\//.test(sp) && !/\.pdf/.test(sp) && !/lk-build/.test(sp));
   ok('split panel: all ten checks named, three prices, pay box with Terms tick', (sp.match(/<li>/g) || []).length === 10 && /£3\.99/.test(sp) && /£9\.99/.test(sp) && /£14\.99/.test(sp) && /name="consent" value="yes" required/.test(sp));
   ok('split panel: no guarantee or source words', !/guarantee|refund|money back|Experian|One Auto|DVSA/i.test(sp));
-  ok('split flag is off until R flips it', require('../lib/flags').SPLIT_RESULT === false);
+  ok('split flag is on (R 18 Dec)', require('../lib/flags').SPLIT_RESULT === true);
 
   console.log('\nThe Stripe checkout request.');
   var cp = shop.checkoutParams('H220COU', 'three', 'a'.repeat(32), 'buyer@example.com');
