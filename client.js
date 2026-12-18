@@ -329,10 +329,28 @@ function stats(a, sc){
 }
 
 /* ---------- full report ---------- */
+var SPLIT = !!document.querySelector('main[data-split]');
+var GRP = [['DANGEROUS','Dangerous'],['MAJOR','Major and fail items'],['FAIL','Major and fail items'],['MINOR','Minor'],['ADVISORY','Advisories']];
+function defectsGrouped(defects){
+  var order = [], map = {};
+  defects.forEach(function(x){
+    var t = x.dangerous ? 'Dangerous' : 'Advisories';
+    var ty = String(x.type||'').toUpperCase();
+    if(!x.dangerous){ GRP.forEach(function(g){ if(g[0] === ty) t = g[1]; }); }
+    if(!map[t]){ map[t] = []; order.push(t); }
+    map[t].push(x);
+  });
+  var rank = { 'Dangerous':0, 'Major and fail items':1, 'Minor':2, 'Advisories':3 };
+  order.sort(function(a,b){ return rank[a] - rank[b]; });
+  return order.map(function(t){
+    return '<p class="dgrp' + (rank[t] < 2 ? ' dg' : '') + '">' + esc(t) + ' (' + map[t].length + ')</p><ul class="defects">' + map[t].map(function(x){ return '<li>' + esc(x.text||'') + '</li>'; }).join('') + '</ul>';
+  }).join('');
+}
 function reportHtml(v, a){
   var reg = String(v.registration||'').toUpperCase();
   var name = String(v.make||'') + ' ' + String(v.model||'');
-  var h = '<section class="card">';
+  var h = SPLIT ? '<div class="sp-a">' : '';
+  h += '<section class="card">';
   h += '<div class="vhead"><div><h2>' + esc(name.trim()) + '</h2>'
      + '<p class="meta" style="margin:6px 0 0">' + plate(reg)
      + (v.primaryColour ? ' &nbsp;' + esc(v.primaryColour) : '')
@@ -363,7 +381,8 @@ function reportHtml(v, a){
      + '<a class="btn ghost" style="text-decoration:none" href="#unlock">Finance &amp; write-off check</a>'
      + '</div>';
   h += '</section>';
-  h += '<section class="card"><h3 style="margin-top:0">Full MOT history, ' + a.total + ' tests</h3>';
+  if(SPLIT) h += '</div><aside class="sp-r" id="sp-r"></aside><div class="sp-h">';
+  h += '<section class="card" id="mot-history"><h3 style="margin-top:0">' + (SPLIT ? '<button type="button" class="sp-expand js-expand">Expand</button>' : '') + 'Full MOT history, ' + a.total + ' tests</h3>';
   a.tests.slice().reverse().forEach(function(t){
     var p = String(t.testResult||'').toUpperCase().indexOf('PASS') === 0;
     var m = mi(t);
@@ -371,7 +390,9 @@ function reportHtml(v, a){
        + '<strong>' + fmt(t.completedDate) + '</strong>'
        + '<span class="meta" style="margin-left:auto">' + (m!=null ? cm(m)+' miles' : 'no odometer reading') + '</span></div>';
     if(t.expiryDate) h += '<p class="meta" style="margin:5px 0 0">Valid to ' + fmt(t.expiryDate) + '</p>';
-    if(t.defects && t.defects.length){
+    if(SPLIT && t.defects && t.defects.length){
+      h += defectsGrouped(t.defects);
+    } else if(t.defects && t.defects.length){
       h += '<ul class="defects">';
       t.defects.forEach(function(x){
         h += '<li><span class="tag' + (x.dangerous?' dang':'') + '">' + esc(String(x.type||'').replace(/_/g,' ')) + (x.dangerous?' DANGEROUS':'') + '</span>' + esc(x.text||'') + '</li>';
@@ -381,6 +402,7 @@ function reportHtml(v, a){
     h += '</div>';
   });
   h += '</section>';
+  if(SPLIT) h += '</div>';
   return h;
 }
 
@@ -411,10 +433,11 @@ function render(v, reg){
   var r = String(v.registration||reg||'').toUpperCase();
   var name = (String(v.make||'') + ' ' + String(v.model||'')).trim();
   document.title = r + ' MOT history, mileage and failures | Bike MOT Check UK';
+  out.className = SPLIT ? 'sp-on' : '';
   out.innerHTML = reportHtml(v, a);
-  loadLocked(out, r);
+  if(SPLIT) loadSplit(r); else loadLocked(out, r);
   pushRecent(r, name);
-  try{ history.replaceState({}, '', '/check/' + encodeURIComponent(r)); }catch(e){}
+  if(!SPLIT){ try{ history.replaceState({}, '', '/check/' + encodeURIComponent(r)); }catch(e){} }
   try{ gaPage(); }catch(e){}
   var y = out.getBoundingClientRect().top + window.scrollY - 70;
   if(window.scrollY < y - 40) window.scrollTo({ top:y, behavior:'smooth' });
@@ -432,6 +455,24 @@ function loadLocked(out, reg){
     /* SALES-HOOKS place 2: the locked block itself now sits straight under the free answer card. */
     if(location.hash === '#unlock'){ var u = document.getElementById('unlock'); if(u) u.scrollIntoView({ behavior:'smooth' }); }
   }).catch(function(){});
+}
+
+/* Split view (R, 18 Dec 2026): the paid report in plain view beside the MOT result, never blurred. */
+function loadSplit(reg){
+  fetch('/api/locked/' + encodeURIComponent(reg) + '?split=1').then(function(r){ return r.status === 200 ? r.text() : ''; }).then(function(html){
+    var box = document.getElementById('sp-r'); if(box) box.innerHTML = html;
+    if(location.hash === '#unlock'){ var u = document.getElementById('unlock'); if(u) u.scrollIntoView({ behavior:'smooth' }); }
+  }).catch(function(){});
+}
+function expandHistory(){
+  var src = document.getElementById('mot-history'); if(!src) return;
+  var d = document.createElement('dialog'); d.className = 'sp-dialog';
+  d.innerHTML = '<div class="sp-dh"><strong>Full MOT history</strong><button type="button" class="btn ghost js-close-dlg">Close</button></div><div class="sp-db"></div>';
+  var body = d.querySelector('.sp-db');
+  src.querySelectorAll('.test').forEach(function(n){ body.appendChild(n.cloneNode(true)); });
+  d.addEventListener('click', function(e){ if(e.target === d || (e.target.closest && e.target.closest('.js-close-dlg'))){ d.close(); } });
+  d.addEventListener('close', function(){ d.remove(); });
+  document.body.appendChild(d); d.showModal();
 }
 
 function run(reg){
@@ -526,6 +567,7 @@ document.addEventListener('click', function(e){
     if($('#reg')){ $('#reg').value = reg; run(reg); }
     return;
   }
+  if(t.closest('.js-expand')){ expandHistory(); return; }
   if(t.closest('.js-locked')){
     var buy = document.querySelector('#paybox .buy'), note = document.getElementById('lk-note');
     if(buy){ buy.classList.remove('shake'); void buy.offsetWidth; buy.classList.add('shake'); buy.scrollIntoView({ behavior:'smooth', block:'center' }); }

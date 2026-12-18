@@ -45,6 +45,11 @@ var real = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'oneauto-
   ok('no guarantee or refund words in the sales block', !/guarantee|refund|money back/i.test(html));
   ok('no source name before payment', !/Experian|One Auto|DVSA/i.test(html));
   ok('the proof line uses the real MOT test count', html.indexOf('<b class="calm">' + dvsa.motTests.length + ' MOT tests</b>') !== -1);
+  var sp = shop.splitPanel('H220COU');
+  ok('split panel: plain, no blurred pictures, no pdf', !/\/api\/preview\//.test(sp) && !/\.pdf/.test(sp) && !/lk-build/.test(sp));
+  ok('split panel: all ten checks named, three prices, pay box with Terms tick', (sp.match(/<li>/g) || []).length === 10 && /£3\.99/.test(sp) && /£9\.99/.test(sp) && /£14\.99/.test(sp) && /name="consent" value="yes" required/.test(sp));
+  ok('split panel: no guarantee or source words', !/guarantee|refund|money back|Experian|One Auto|DVSA/i.test(sp));
+  ok('split flag is off until R flips it', require('../lib/flags').SPLIT_RESULT === false);
 
   console.log('\nThe Stripe checkout request.');
   var cp = shop.checkoutParams('H220COU', 'three', 'a'.repeat(32), 'buyer@example.com');
