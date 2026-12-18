@@ -16,7 +16,7 @@
     '/check': 1, '/calendar': 1, '/motorbike-mot-check': 1, '/motorcycle-mot-history': 1,
     '/api/stripe/webhook': 1, '/llms.txt': 1
   };
-  var PREFIX = ['/check/', '/calendar/', '/guides', '/api/locked/', '/api/preview/', '/order/'];
+  var PREFIX = ['/check/', '/calendar/', '/guides', '/api/locked/', '/api/preview/', '/order/', '/preview/split'];
   var PAGE = "<!doctype html><html lang=\"en-GB\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title>Page not found | Bike MOT Check UK</title><meta name=\"robots\" content=\"noindex, follow\"><style>body{font:16px/1.65 -apple-system,BlinkMacSystemFont,Segoe UI,Roboto,Helvetica,Arial,sans-serif;margin:0;padding:56px 20px;color:#14201b;background:#f7f9f8}.w{max-width:640px;margin:0 auto}h1{font-size:28px;margin:0 0 12px}ul{padding-left:20px}a{color:#0a8f5b}</style></head><body><div class=\"w\"><h1>Page not found</h1><p>That page does not exist on this site.</p><ul><li><a href=\"/\">Free MOT history check for any UK car, van, motorcycle or lorry</a></li><li><a href=\"/ulez\">ULEZ and clean air zone checker</a></li><li><a href=\"/compare\">Compare two vehicles</a></li><li><a href=\"/guides\">MOT guides</a></li></ul></div></body></html>";
   var _orig = _h.createServer;
   _h.createServer = function(handler){
@@ -1298,6 +1298,13 @@ var server = http.createServer(function(req, res){
   if(path === '/data-sources') return send(res, 200, 'text/html; charset=utf-8', dataSourcesPage());
   if(path === '/trade') return send(res, 200, 'text/html; charset=utf-8', tradePage());
 
+  /* R, 18 Dec 2026: split result (MOT left, paid check right). /preview/split[/REG] always; /check/REG when flags.SPLIT_RESULT is true. */
+  if(path === '/preview/split' || path.indexOf('/preview/split/') === 0){
+    var psr = cleanReg(decodeURIComponent(path.slice(15)));
+    var psb = homePage(psr).replace('<main class="wrap">', '<main class="wrap" data-split="1">').replace(
+      '<meta name="robots" content="index,follow,max-image-preview:large,max-snippet:-1">', '<meta name="robots" content="noindex,nofollow">');
+    return send(res, 200, 'text/html; charset=utf-8', psb);
+  }
   if(path.indexOf('/check/') === 0){
     var pre0 = cleanReg(decodeURIComponent(path.slice(7)));
     if(!pre0) { res.writeHead(302, { Location:'/' }); return res.end(); }
@@ -1312,6 +1319,7 @@ var server = http.createServer(function(req, res){
       '<link rel="canonical" href="' + SITE + '/check/' + encodeURIComponent(pre0) + '">',
       '<link rel="canonical" href="' + SITE + '/">'
     );
+    if(require('./lib/flags').SPLIT_RESULT) body0 = body0.replace('<main class="wrap">', '<main class="wrap" data-split="1">');
     return send(res, 200, 'text/html; charset=utf-8', body0);
   }
   if(false){

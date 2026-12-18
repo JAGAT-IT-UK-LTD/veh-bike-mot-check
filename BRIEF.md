@@ -59,3 +59,6 @@ Owner: Manager (15 Dec 2026). The old "Bike MOT Check (veh-bike-mot-check)" sess
 Read `CLAUDE.md`, `AI.md` and `README.md` first. Rules source is JAGAT-IT-UK-LTD/ai-memory `CHARTER.md`.
 
 Last updated: 18 Dec 2026.
+
+## 18 Dec 2026: split result (R), on /preview/split/REG, off on /check/REG
+MOT result left, full report panel right (not blurred): `lib/shop.js` `splitPanel`, `client.js` SPLIT, one flag `SPLIT_RESULT` in `lib/flags.js` (false). Packs 3 and 5 are live; 10 and 25 are drafts in docs/PACK-PRICES-DRAFT.md.
