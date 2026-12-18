@@ -492,7 +492,7 @@ function footer(experianLine){
   '<p>Data covers England, Scotland and Wales. Northern Ireland MOTs are administered by the DVA and are not included. An MOT is a roadworthiness snapshot on the day of the test, not a mechanical warranty, and this site is general information rather than advice on any individual purchase.</p>',
   '<p><a href="/motorbike-mot-check">Motorbike MOT check</a> &middot; <a href="/motorcycle-mot-history">Motorcycle MOT history</a> &middot; <a href="/guides">MOT guides</a> &middot; <a href="/compare">Compare two vehicles</a> &middot; <a href="/reminders">MOT reminders</a> &middot; <a href="/recalls">Recall check</a> &middot; <a href="/history-check">Full history check</a> &middot; <a href="/">Run a check</a></p>',
   '<p>Something wrong, out of date, or a vehicle we got wrong? Email <a href="mailto:support@jagatitlimited.com">support@jagatitlimited.com</a> and a person will read it.</p>',
-  '<p><a href="/data-sources">Where our data comes from</a> &middot; <a href="/privacy">Privacy policy</a> &middot; <a href="/terms">Terms</a></p>',
+  '<p><a href="/data-sources">Where our data comes from</a> &middot; <a href="https://evbattery.bikemotcheckuk.cloud/">EV battery check</a> &middot; <a href="/privacy">Privacy policy</a> &middot; <a href="/terms">Terms</a></p>',
   '<p class="meta">Bike MOT Check UK is a trading name of JAGAT IT UK LTD.</p>',
   /* One Auto and Experian ask for the credit on the landing page; R (10 Dec 2026): one small line at the very bottom, never near the result. */
   (experianLine && payOn() ? '<p class="meta" style="font-size:11.5px">Finance, write-off and theft data in the full report: data provided by Experian.</p>' : ''),
