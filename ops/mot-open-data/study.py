@@ -26,6 +26,38 @@ def carname(make,model):
     for b in BASE.get(make,()):
         if model.startswith(b) and (len(model)==len(b) or not model[len(b)].isalnum()): return b
     return 'OTHER'
+
+# Friendly names for the bikes people search for. Left side: how the record names them (make, model, engine size). Anything not listed keeps its recorded name.
+BIKES=[(m,re.compile(x),lo,hi,n) for m,x,lo,hi,n in [
+('HONDA',r'^GLR',120,130,'Honda CB125F'),('HONDA',r'^WW',120,130,'Honda PCX125'),('HONDA',r'^NSC',100,115,'Honda Vision 110'),('HONDA',r'^NSC',45,55,'Honda Vision 50'),('HONDA',r'^CBF ?125|^CBF$',120,130,'Honda CBF125'),
+('HONDA',r'^MSX',120,130,'Honda MSX125 Grom'),('HONDA',r'^SH',120,130,'Honda SH125'),('HONDA',r'^CBR ?125|^CBR$',120,130,'Honda CBR125R'),('HONDA',r'^CG ?125',120,130,'Honda CG125'),('HONDA',r'^NSS',120,130,'Honda Forza 125'),('HONDA',r'^NSS',270,285,'Honda Forza 300'),
+('HONDA',r'^XL ?125',120,130,'Honda Varadero 125'),('HONDA',r'^Z ?125',120,130,'Honda Monkey 125'),('HONDA',r'^NC',740,750,'Honda NC750'),('HONDA',r'^NC',665,675,'Honda NC700'),('HONDA',r'^CRF',995,1000,'Honda CRF1000L Africa Twin'),('HONDA',r'^CRF',1080,1090,'Honda CRF1100L Africa Twin'),
+('HONDA',r'^CB ?500|^CB$',470,472,'Honda CB500 (2013 on)'),('HONDA',r'^CB ?500',495,500,'Honda CB500 (to 2003)'),('HONDA',r'^CB ?650|^CB$',648,650,'Honda CB650'),('HONDA',r'^CBR ?600 ?F',595,600,'Honda CBR600F'),('HONDA',r'^CBR ?600 ?RR',595,600,'Honda CBR600RR'),
+('HONDA',r'^CBR ?1000 ?RR',995,1001,'Honda CBR1000RR Fireblade'),('HONDA',r'^CBR ?900 ?RR',890,955,'Honda CBR900RR Fireblade'),('HONDA',r'^CBR ?1100 ?XX',1130,1140,'Honda CBR1100XX Blackbird'),('HONDA',r'^VFR ?800|^VFR$',780,783,'Honda VFR800'),('HONDA',r'^VFR ?750',745,750,'Honda VFR750'),
+('HONDA',r'^ST ?1300',1255,1265,'Honda ST1300 Pan European'),('HONDA',r'^ST ?1100',1080,1090,'Honda ST1100 Pan European'),('HONDA',r'^NT ?650',645,650,'Honda NT650V Deauville'),('HONDA',r'^CMX ?500',470,472,'Honda CMX500 Rebel'),('HONDA',r'^CB ?1300',1280,1290,'Honda CB1300'),('HONDA',r'^CB ?600|^CB$',598,600,'Honda CB600 Hornet'),('HONDA',r'^C ?90',84,90,'Honda C90'),
+('YAMAHA',r'^YBR',120,130,'Yamaha YBR125'),('YAMAHA',r'^YZF[ -]?R ?125|^YZF$',120,130,'Yamaha YZF-R125'),('YAMAHA',r'^MT[ -]?125|^MT$',120,130,'Yamaha MT-125'),('YAMAHA',r'^YS ?125',120,130,'Yamaha YS125'),('YAMAHA',r'^GPD|^NMAX',120,130,'Yamaha NMAX 125'),('YAMAHA',r'^WR',120,130,'Yamaha WR125'),('YAMAHA',r'^DT ?125',120,130,'Yamaha DT125'),('YAMAHA',r'^X-?MAX',120,130,'Yamaha XMAX 125'),
+('YAMAHA',r'^MT[ -]?07|^MT$',688,690,'Yamaha MT-07'),('YAMAHA',r'^MT-09 TRACER|^TRACER 9|^MT-?09 TRACER',845,892,'Yamaha Tracer 900'),('YAMAHA',r'^MT[ -]?09|^MT$',845,892,'Yamaha MT-09'),('YAMAHA',r'^MT[ -]?10|^MT$',997,999,'Yamaha MT-10'),('YAMAHA',r'^TRACER 7',688,690,'Yamaha Tracer 700'),
+('YAMAHA',r'^YZF[ -]?R1(?!2)',997,999,'Yamaha YZF-R1'),('YAMAHA',r'^(YZF[ -]?)?R6',598,601,'Yamaha YZF-R6'),('YAMAHA',r'^FZS ?600',595,600,'Yamaha FZS600 Fazer'),('YAMAHA',r'^FZS ?1000',995,1000,'Yamaha FZS1000 Fazer'),('YAMAHA',r'^FZ ?6',595,600,'Yamaha FZ6'),('YAMAHA',r'^XJR ?1300',1245,1255,'Yamaha XJR1300'),('YAMAHA',r'^XJ ?600',595,600,'Yamaha XJ600'),('YAMAHA',r'^FJR',1295,1300,'Yamaha FJR1300'),('YAMAHA',r'^XSR',688,690,'Yamaha XSR700'),('YAMAHA',r'^XSR',845,892,'Yamaha XSR900'),('YAMAHA',r'^TENERE ?700|^XTZ ?690',688,690,'Yamaha Tenere 700'),
+('SUZUKI',r'^SV ?650',644,646,'Suzuki SV650'),('SUZUKI',r'^GSF ?600',595,600,'Suzuki GSF600 Bandit'),('SUZUKI',r'^GSF ?650',640,660,'Suzuki GSF650 Bandit'),('SUZUKI',r'^GSF ?1200',1150,1160,'Suzuki GSF1200 Bandit'),('SUZUKI',r'^GSX-?R ?600',595,601,'Suzuki GSX-R600'),('SUZUKI',r'^GSX-?R ?750',745,751,'Suzuki GSX-R750'),('SUZUKI',r'^GSX-?R ?1000',985,1001,'Suzuki GSX-R1000'),('SUZUKI',r'^GSX ?1300',1295,1345,'Suzuki GSX1300R Hayabusa'),('SUZUKI',r'^GSX ?1400',1400,1405,'Suzuki GSX1400'),('SUZUKI',r'^DL',644,646,'Suzuki V-Strom 650'),('SUZUKI',r'^DL',990,1040,'Suzuki V-Strom 1000'),('SUZUKI',r'^SV ?1000',990,1000,'Suzuki SV1000'),('SUZUKI',r'^GS ?500',485,490,'Suzuki GS500'),('SUZUKI',r'^GZ ?125',120,130,'Suzuki GZ125 Marauder'),
+('KAWASAKI',r'^ZX-?6R|^ZX ?6',595,640,'Kawasaki ZX-6R Ninja'),('KAWASAKI',r'^ZX-?9R',895,900,'Kawasaki ZX-9R Ninja'),('KAWASAKI',r'^ZX-?10R',995,1000,'Kawasaki ZX-10R Ninja'),('KAWASAKI',r'^ZX-?12R',1195,1205,'Kawasaki ZX-12R'),('KAWASAKI',r'^ER-?6|^ER$|^ER ?650|^EX ?650|^EX$',645,650,'Kawasaki ER-6 and Ninja 650'),('KAWASAKI',r'^ER-?5|^ER ?500',495,500,'Kawasaki ER-5'),('KAWASAKI',r'^ZX ?1000 ?W|^ZX$',1040,1045,'Kawasaki Z1000SX'),('KAWASAKI',r'^ZZ-?R ?600',595,600,'Kawasaki ZZR600'),('KAWASAKI',r'^KLE',645,650,'Kawasaki Versys 650'),
+('BMW',r'^R',1165,1175,'BMW R 1200'),('BMW',r'^R',1250,1256,'BMW R 1250'),('BMW',r'^R',1125,1135,'BMW R 1150'),('BMW',r'^S ?1000',995,1001,'BMW S 1000'),('BMW',r'^F',797,799,'BMW F 800'),('BMW',r'^F',850,855,'BMW F 750 and F 850'),('BMW',r'^K',1645,1650,'BMW K 1600'),('BMW',r'^G ?310',310,315,'BMW G 310'),('BMW',r'^F',650,655,'BMW F 650'),
+('TRIUMPH',r'^TIGER',799,801,'Triumph Tiger 800'),('TRIUMPH',r'^TIGER',885,890,'Triumph Tiger 900'),('TRIUMPH',r'^TIGER',1155,1220,'Triumph Tiger 1200'),('TRIUMPH',r'^TIGER',1045,1055,'Triumph Tiger 1050'),('TRIUMPH',r'^BONNEVILLE',785,870,'Triumph Bonneville (790 and 865)'),('TRIUMPH',r'^BONNEVILLE',895,905,'Triumph Bonneville (900)'),('TRIUMPH',r'^BONNEVILLE',1195,1205,'Triumph Bonneville (1200)'),('TRIUMPH',r'^STREET TRIPLE|^STREET$',670,770,'Triumph Street Triple'),('TRIUMPH',r'^SPEED TRIPLE|^SPEED$',1045,1055,'Triumph Speed Triple 1050'),('TRIUMPH',r'^SPRINT',950,1055,'Triumph Sprint'),('TRIUMPH',r'^THRUXTON',860,1205,'Triumph Thruxton'),('TRIUMPH',r'^DAYTONA',670,680,'Triumph Daytona 675'),('TRIUMPH',r'^ROCKET',2290,2460,'Triumph Rocket'),
+('DUCATI',r'^MULTISTRADA',930,1265,'Ducati Multistrada'),('DUCATI',r'^SCRAMBLER',800,805,'Ducati Scrambler'),('DUCATI',r'^M(ONSTER)?(?![A-Z])',580,1210,'Ducati Monster'),('DUCATI',r'DIAVEL',1195,1265,'Ducati Diavel'),
+('HARLEY-DAVIDSON',r'^XL',880,885,'Harley-Davidson Sportster 883'),('HARLEY-DAVIDSON',r'^XL',1198,1205,'Harley-Davidson Sportster 1200'),
+('PIAGGIO',r'VESPA',120,130,'Vespa 125'),('PIAGGIO',r'VESPA',275,280,'Vespa 300'),('PIAGGIO',r'^ZIP',45,55,'Piaggio Zip 50'),('PIAGGIO',r'^LIBERTY',120,130,'Piaggio Liberty 125'),('PEUGEOT',r'^KISBEE',45,55,'Peugeot Kisbee 50'),('PEUGEOT',r'^SPEEDFIGHT',45,55,'Peugeot Speedfight 50'),('PEUGEOT',r'^SPEEDFIGHT',120,130,'Peugeot Speedfight 125'),('PEUGEOT',r'^TWEET',120,130,'Peugeot Tweet 125'),
+('KTM',r'^125|^RC ?125|^DUKE',120,130,'KTM 125 Duke and RC'),('KTM',r'^390|^RC ?390',370,400,'KTM 390 Duke and RC'),('KEEWAY',r'^SUPERLIGHT',120,130,'Keeway Superlight 125'),('BENELLI',r'^TORNADO NAKED|^TNT',120,130,'Benelli TNT 125'),
+('LEXMOTO',r'.',120,130,'Lexmoto (all 125 models)'),('LEXMOTO',r'.',45,55,'Lexmoto (all 50 models)'),('SINNIS',r'.',120,130,'Sinnis (all 125 models)'),('MUTT',r'.',120,130,'Mutt (all 125 models)'),('ZONTES',r'.',120,130,'Zontes (all 125 models)'),('AJS',r'.',120,130,'AJS (all 125 models)'),
+('ROYAL ENFIELD',r'^INTERCEPTOR',645,652,'Royal Enfield Interceptor 650'),('ROYAL ENFIELD',r'^HIMALAYAN',405,455,'Royal Enfield Himalayan'),('ROYAL ENFIELD',r'^(CLASSIC|BULLET|BULLT)',495,500,'Royal Enfield Bullet and Classic 500'),('ROYAL ENFIELD',r'^METEOR',345,352,'Royal Enfield Meteor 350'),('ROYAL ENFIELD',r'^CLASSIC',345,352,'Royal Enfield Classic 350'),
+('HONDA',r'^CRF',245,255,'Honda CRF250'),('HONDA',r'^CBR ?650|^CBR$',648,650,'Honda CBR650'),('HONDA',r'^CB ?1000|^CB$',996,999,'Honda CB1000R'),('HONDA',r'^CBR ?500|^CBR$',470,472,'Honda CBR500R'),('HONDA',r'^VTR ?1000 ?F',990,1000,'Honda VTR1000 Firestorm'),('HONDA',r'^VFR',1235,1240,'Honda VFR1200'),('HONDA',r'^CBF ?600',597,600,'Honda CBF600'),
+('APRILIA',r'^RSV ?4|^RSV',998,1080,'Aprilia RSV 1000 and RSV4'),('APRILIA',r'^TUONO',996,1080,'Aprilia Tuono'),('APRILIA',r'^RS ?125',120,130,'Aprilia RS125'),('TRIUMPH',r'^STREET',895,905,'Triumph Street Twin'),('TRIUMPH',r'^DAYTONA',950,960,'Triumph Daytona 955i'),('TRIUMPH',r'^TIGER',950,960,'Triumph Tiger 955i'),('TRIUMPH',r'^SCRAMBLER',1195,1205,'Triumph Scrambler 1200'),
+('PIAGGIO',r'VESPA',45,55,'Vespa 50'),('YAMAHA',r'^XVS ?650',645,650,'Yamaha XVS650 Drag Star'),('YAMAHA',r'^XV ?535',530,540,'Yamaha XV535 Virago'),('YAMAHA',r'^TDM ?900',890,900,'Yamaha TDM900'),('KAWASAKI',r'^ZX|^ZZ-?R',1352,1445,'Kawasaki ZZR1400 and ZX-14R'),('BMW',r'^R ?1100',1080,1090,'BMW R 1100'),('MOTO GUZZI',r'^V7',740,860,'Moto Guzzi V7'),
+('SUR-RON',r'.',0,60,'Sur-Ron (electric)'),('SURRON',r'.',0,60,'Sur-Ron (electric)')]]
+def bikename(make,model,cc):
+    try: c=int(cc or 0)
+    except Exception: c=0
+    for m,x,lo,hi,n in BIKES:
+        if m==make and lo<=c<=hi and x.search(model): return n
+    return None
 def results(b):
     tests=C(); fails=C(); ages=C(); mil=C(); ids=[]; cl_=[]; g_=[]; names={}
     for line in b.decode('utf-8','replace').split('\n'):
@@ -39,7 +71,8 @@ def results(b):
         try: m=int(p[6])
         except Exception: m=0
         fu=p[11]
-        if cl in ('1','2'): g='BIKE|%s|%s|%s'%(make,model,p[12])
+        if cl in ('1','2'):
+            bn=bikename(make,model,p[12]); g='BIKE|%s'%bn if bn else 'BIKE|%s|%s|%s'%(make,model,p[12])
         elif HOME.search(make+' '+model) and make not in NOTHOME:
             u=HOME.search(make+' '+model).group(0); g='HOME|'+u
         elif cl=='4': g='CAR|%s|%s|%s'%(make,carname(make,model),'EL' if fu in ('EL','ELECTRIC') else '')
@@ -49,6 +82,15 @@ def results(b):
         tests[(g,a)]+=1
         if bad: fails[(g,a)]+=1
         if a>=0 and 0<m<400000: mil[(g,a if not g.startswith('BIKE') else -2,m//(1000))]+=1
+        # whole kinds by age (bikes split by engine size), so a page can say what is usual at each age
+        if g.startswith('BIKE'):
+            try: cc=int(p[12] or 0)
+            except Exception: cc=0
+            w='KIND|BIKE up to 125' if 0<cc<=125 else 'KIND|BIKE 126 to 600' if 125<cc<=600 else 'KIND|BIKE over 600' if cc>600 else 'KIND|BIKE other'
+        else: w='KIND|'+('CAREL' if g.startswith('CAR|') and g.endswith('|EL') else g.split('|')[0])
+        tests[(w,a)]+=1
+        if bad: fails[(w,a)]+=1
+        if a>=0 and 0<m<400000: mil[(w,a,m//1000)]+=1
         if bad:
             i=names.get((g,a)); 
             if i is None: i=names[(g,a)]=len(names)
