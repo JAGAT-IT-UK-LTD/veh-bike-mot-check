@@ -1,11 +1,21 @@
 # BRIEF, Bike MOT Check UK (veh-bike-mot-check)
 
+## 25 Dec 2026, second pull request (branch fix/vehicle-geo-2026-12-25)
+- Live only after the merge. The guides container ships by itself on the merge (image.yml). The main container ships only when image-web is run by hand on main: until then /llms-full.txt, the open /refunds and /ulez#motorcycles are not there, and new guides link to them. Run image-web right after the merge.
+- Paid orders: three supplier tries per credit in all, only a real report uses the credit, one request at a time per order, one mail to the buyer. A full refund ends the order (no more lookups). A part refund leaves the credits and tells support: a person decides. A paid order that waits, and a paid Stripe session with no order, write one log line and send one mail to support@jagatitlimited.com with the order id only. New Checkout Sessions close after 60 minutes.
+- **To do in Stripe before the sale is switched on:** the webhook endpoint must listen to `checkout.session.completed`, `checkout.session.async_payment_succeeded` and `charge.refunded`. The last one is new. Not checked in the dashboard.
+- Facts live in `lib/facts/` (zones, bikes 2025, official DVSA table), read through `lib/facts.js`. Pages, guides, client.js and llms files take the figures from there, so change a figure in the file and nowhere else.
+- One rule says what is a motorcycle: `lib/kind.js`. Every page says "bike" only for a motorcycle.
+- Robots, sitemaps, llms.txt and llms-full.txt for both containers come from `lib/doors.js`; the 27 guides from `lib/guides.js` (three written from the facts file in `lib/articles.js`, 24 in `guides-data.json`). When a page changes, change its date there.
+- Home reads `?reg=`: fills the box, runs no lookup.
+- Not proven: a real refund event, a real waiting order mail on the box (both tested with a signed event and a local mail catcher). Birmingham's £8 for cars comes from an older council release, because its official page refused to open. Repair prices and the car age curve in the older guides were not read again.
+
 ## 25 Dec 2026, sale of the paid report paused in code (read first)
 - Why: One Auto wrote on 14 Dec 2026 that Experian data may be resold only after Experian has approved the site. The approval of 22 Dec 2026 does not include this one. 0 paid orders when it was paused.
 - Switch: `approval.experian` in `lib/paid.js`, false. While it is false the shop is shut and the supplier request refuses before anything is sent, whatever the env says. `SHOP_OPEN=1` and the keys can stay on the box, they no longer open the shop alone. `/healthz` shows `"experianApproved":false`.
 - To sell again: after One Auto names this site in writing, a pull request sets it to true and changes the "off as shipped" line in `test/approval.test.js`. The sale pages come back as they were.
-- While it is off: no price, no Offer or Product JSON-LD and no promise of a report on any page. Home, the free result and /history-check say what the MOT record leaves out (finance, write-off, theft) and what a buyer can do for free (V5C, settlement letter, frame and engine numbers). /refunds redirects and is out of the sitemap. The free MOT check works as before.
-- Somebody who pays on a Stripe page opened before the deploy: the order is stored as paid, the check stays unused, nothing is sent to the supplier. The order page says the report is delayed and gives the support address. The log says `PAID ORDER WAITING, NO REPORT: order BMC-...`, and `/healthz` shows a paid order with no report. No email goes out by itself, so a person has to answer. Once approved, opening the order page makes the report.
+- While it is off: no price, no Offer or Product JSON-LD and no promise of a report on any page. Home, the free result and /history-check say what the MOT record leaves out (finance, write-off, theft) and what a buyer can do for free (V5C, settlement letter, frame and engine numbers). /refunds stays open and in the sitemap (since the second pull request of 25 Dec): somebody who paid may need it. The free MOT check works as before.
+- Somebody who pays on a Stripe page opened before the deploy: the order is stored as paid, the check stays unused, nothing is sent to the supplier. The order page says the report is delayed and gives the support address. The log says `PAID ORDER WAITING, NO REPORT: order BMC-...`, and `/healthz` shows a paid order with no report. One mail goes to support@jagatitlimited.com with the order id, and a person has to answer the buyer. Once approved, opening the order page makes the report.
 - Live only after the merge and an image-web run on main. Not proven: a real late payment (tested with a signed webhook and a fake Stripe).
 
 ## What it is

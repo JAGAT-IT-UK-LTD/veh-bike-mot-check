@@ -227,7 +227,7 @@ function ulezHtml(v, a){
       + z.cars.map(function(x){ return '<tr><td><strong>' + esc(x.zone) + '</strong></td><td>' + esc(x.charge) + '</td></tr>'; }).join('') + '</tbody></table>';
     h += '<p class="meta"><strong>Driving into London five days a week at &pound;12.50 a day is about &pound;3,000 a year.</strong> That is worth knowing before you buy.</p>';
   } else if(!u.exempt){
-    h += '<p class="meta">On this estimate it would not pay the London, Birmingham or Bristol charge, and the Scottish low emission zones would let it in. Oxford charges every petrol and diesel car.</p>';
+    h += '<p class="meta">On this estimate it would not pay the London, Birmingham or Bristol charge, and the Scottish low emission zones would let it in. Oxford&rsquo;s zone charges every car that is not zero emission.</p>';
   }
 
   h += '<p class="meta" style="border-top:1px solid var(--line);padding-top:10px;margin-top:12px">'
@@ -452,7 +452,7 @@ function render(v, reg){
   pushRecent(r, name);
   if(!SPLIT){ try{ history.replaceState({}, '', '/check/' + encodeURIComponent(r)); }catch(e){} }
   try{ gaPage(); }catch(e){}
-  var y = out.getBoundingClientRect().top + window.scrollY - 70;
+  var y = out.getBoundingClientRect().top + window.scrollY - (document.querySelector('header.site').offsetHeight + 12);
   if(window.scrollY < y - 40) window.scrollTo({ top:y, behavior:'smooth' });
 }
 

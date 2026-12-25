@@ -8,7 +8,7 @@
   },
   "scripts": {
     "start": "node server.js",
-    "test": "node test/history.test.js && node test/paid.test.js && node test/guard.test.js && node test/approval.test.js && node test/footer.test.js"
+    "test": "node test/history.test.js && node test/paid.test.js && node test/guard.test.js && node test/approval.test.js && node test/footer.test.js && node test/money.test.js && node test/mail.test.js && node test/faults.test.js && node test/doors.test.js && node test/articles.test.js"
   },
   "dependencies": {
     "@napi-rs/canvas": "^1.2.1",

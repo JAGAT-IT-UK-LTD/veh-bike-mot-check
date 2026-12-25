@@ -4,7 +4,7 @@
 #   ssh uk-vps bash -s < ops/box-setup.sh
 # Then: gh workflow run image-web.yml -R JAGAT-IT-UK-LTD/veh-bike-mot-check --ref main
 # Then the webhook (Manager tool create-webhook-from-box.sh, events checkout.session.completed
-# checkout.session.async_payment_succeeded, account acct_1Uje6rBVCyX961Fp, url https://bikemotcheckuk.cloud/api/stripe/webhook).
+# checkout.session.async_payment_succeeded, charge.refunded, account acct_1Uje6rBVCyX961Fp, url https://bikemotcheckuk.cloud/api/stripe/webhook).
 # SHOP_OPEN=1 is added by hand once the keys are in place. Never prove it with a real supplier lookup (R, 14 Dec 2026:
 # no paid call while testing); lib/guard.js refuses any supplier call without a live paid Stripe session.
 # Rollback: cd /docker/bikemotcheck && docker compose up -d

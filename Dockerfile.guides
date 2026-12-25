@@ -6,6 +6,8 @@
 FROM node:20-alpine AS build
 WORKDIR /src
 COPY guides.js guides-data.json ./
+COPY lib/guides.js lib/articles.js lib/doors.js lib/facts.js lib/kind.js ./lib/
+COPY lib/facts ./lib/facts
 RUN GUIDES_STATIC_OUT=/out node guides.js
 
 FROM nginx:alpine

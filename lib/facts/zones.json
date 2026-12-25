@@ -16,7 +16,7 @@
   { "zone": "London ULEZ, all London boroughs", "charge": "£12.50 a day, every day except Christmas Day" },
   { "zone": "Birmingham Clean Air Zone", "charge": "£8 a day" },
   { "zone": "Bristol Clean Air Zone", "charge": "£9 a day" },
-  { "zone": "Oxford zero emission zone, 7am to 7pm", "charge": "£4 or £10 a day, by emissions" },
+  { "zone": "Oxford zero emission zone, 7am to 7pm", "charge": "£2 to £10 a day, by emissions" },
   { "zone": "Bath, Sheffield, Bradford, Portsmouth, Tyneside", "charge": "No charge for private cars" },
   { "zone": "Glasgow, Edinburgh, Aberdeen, Dundee", "charge": "You cannot pay. Cars below the standard are not allowed in, and the penalty starts at £60" }
  ],

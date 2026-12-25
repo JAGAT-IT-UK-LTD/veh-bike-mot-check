@@ -19,7 +19,7 @@ RUN npm ci --fetch-retries=5 --fetch-retry-mintimeout=20000 --fetch-retry-maxtim
 FROM ${NODE_IMAGE}
 WORKDIR /app
 COPY --from=deps /app/node_modules ./node_modules
-COPY package.json server.js client.js assets.b64 ./
+COPY package.json server.js client.js guides-data.json assets.b64 ./
 COPY lib ./lib
 COPY report ./report
 COPY assets/fonts ./assets/fonts

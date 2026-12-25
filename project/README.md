@@ -58,6 +58,7 @@ TBC
 Claude Code, GitHub Copilot; last push 2026-10-15
 
 ## Progress
+2026-12-25 (Claude Code, Opus 5.6), second pull request: three tries per credit, refunds end an order, support mail for waiting orders; motorcycle zone charges and pass rates from official pages (`lib/facts/`); robots, llms.txt, llms-full.txt and JSON-LD from one place for both containers (`lib/doors.js`, `lib/guides.js`); three guides from DVSA's 2025 test files; nodemailer 10 and pdfjs-dist 6.
 2026-12-25 (Claude Code, Opus 5.6): sale of the paid report paused in code (`approval.experian` in `lib/paid.js`), because Experian's approval of 22 Dec 2026 does not include this site. Every page is honest while it is off, a late payer keeps the paid order and the unused check, new `test/approval.test.js`.
 Last push 2026-10-15. Description: MOT history checker for bikemotcheckuk.cloud. Node backend (pdfkit, pdfjs-dist, canvas, nodemailer since 2026-12-12). Secrets live in the server environment, never in this repo.
 2026-10-30 (Claude Code, Opus 5.5): six docs in `docs/` (PRD, TRD, APPFLOW, DESIGN-BRIEF, SCHEMA, PLAN, SPEC). Main checker gets its own image pipeline: `Dockerfile` (node plus three files, BUILD_COMMIT), `docker-compose.web.yml` (image only, project and container `bikemotcheck`, 256m), `.github/workflows/image-web.yml` (fixture test, build, smoke, ship only on dispatch), `/healthz` now carries the commit. Server address removed from this public passport. The paid report guard against a plate with no vehicle (c8f5909) has been live since 15 Oct (live SHA 6ac3566).

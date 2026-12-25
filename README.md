@@ -24,6 +24,9 @@ No sign up, no payment, and the registrations you look up are not stored.
 
 Plain English, sourced from GOV.UK and DVSA:
 
+- [Motorbike MOT fail rate by model](https://bikemotcheckuk.cloud/guides/motorbike-mot-fail-rate-by-model)
+- [Motorcycle MOT checklist](https://bikemotcheckuk.cloud/guides/motorcycle-mot-check-uk)
+- [Buying a used 125](https://bikemotcheckuk.cloud/guides/used-125-motorbike-checks)
 - [UK MOT statistics 2026](https://bikemotcheckuk.cloud/guides/mot-statistics-uk)
 - [What actually fails an MOT](https://bikemotcheckuk.cloud/guides/what-fails-an-mot-uk)
 - [How to spot a clocked car](https://bikemotcheckuk.cloud/guides/spot-a-clocked-car-uk)

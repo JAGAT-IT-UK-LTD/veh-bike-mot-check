@@ -2,7 +2,7 @@
 
 Sale spots and their hook (ai-memory SALES-HOOKS.md). Proof pictures in `docs/hooks/`.
 
-**All three hooks are off since 25 Dec 2026**: the report is not on sale until Experian approves this site (BRIEF.md). They are tied to `payOn()` and come back with the sale. In their place each spot says what the MOT record leaves out and what a buyer can do for free.
+**All three hooks are off since 25 Dec 2026**: the report is not on sale until Experian approves this site (BRIEF.md). They are tied to `payOn()` and come back with the sale. In their place each spot says what the MOT record leaves out and what a buyer can do for free. Since 25 Dec 2026 the hook lines say "bike" for a motorcycle and "vehicle" for anything else, and the MOT fee in the line is the one of that vehicle (£29.65 or £54.85).
 
 | Spot | Hook | Proof |
 |---|---|---|

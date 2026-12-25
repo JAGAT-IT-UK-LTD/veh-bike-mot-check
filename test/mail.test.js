@@ -45,7 +45,7 @@ smtp.listen(0, '127.0.0.1', async function(){
   ok('it signed in and the server accepted the letter', got.auth === 'PLAIN' && /^250/.test(info.response), info.response);
   ok('one sender, one recipient', /<site@example\.com>/.test(got.from) && got.to.length === 1 && /<buyer@example\.com>/.test(got.to[0]), got.from + ' ' + got.to);
   ok('brand as the sender, support as the reply address', /^From: "?Bike MOT Check UK"? <site@example\.com>/m.test(got.data) && /^Reply-To: support@jagatitlimited\.com/m.test(got.data), got.data.slice(0, 300));
-  ok('subject, text and footer arrived', /^Subject: Your bike history report: H220COU/m.test(got.data) && /Your report is attached/.test(got.data) && /JAGAT IT UK LTD/.test(got.data));
+  ok('subject, text and footer arrived', /^Subject: Your bike history report: H220COU/m.test(got.data) && /Your report is attached/.test(got.data) && /JAGAT IT UK LTD/.test(got.data.replace(/=\r\n/g, '')));
   ok('the PDF arrived whole', /filename="?bike-history-report-H220COU\.pdf/.test(got.data) && got.data.indexOf(pdf.toString('base64')) !== -1);
   smtp.close();
   console.log('\nmail.test' + (failed ? '  ' + failed + ' failed.' : '  all passed.'));
