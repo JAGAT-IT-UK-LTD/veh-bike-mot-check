@@ -54,6 +54,9 @@ function ok(label, pass, saw) {
   if (pass) { console.log('  pass  ' + label); return; }
   failed++; console.log('  FAIL  ' + label + (saw === undefined ? '' : '\n        saw: ' + String(saw).slice(0, 200)));
 }
+/* the stored order behind a session: the guard refuses without one */
+function stored(sid, plan){ var t = store.createOrder({ plan: plan, credits: { single: 1, three: 3 }[plan], reg: 'H220COU', email: null, amount: 399, test: false }); store.setSid(t, sid); store.markPaid(t, null); return t; }
+function claims(sid){ return store.open().prepare("SELECT claim FROM paid_claims WHERE claim LIKE ? ORDER BY claim").all(sid + '#%').map(function(r){ return r.claim; }).join(','); }
 function look(sid){ return paid.historyLookup('H220COU', sid); }
 
 (async function(){
@@ -79,32 +82,43 @@ function look(sid){ return paid.historyLookup('H220COU', sid); }
   for (var j = 0; j < bad.length; j++) { var rb = await look(bad[j]); ok('refused: ' + JSON.stringify(bad[j]), rb.status === 'refused', JSON.stringify(rb)); }
   ok('nothing sent to the supplier', sent.length === 0, sent);
 
-  console.log('\nAllows exactly once for a paid single report.');
+  console.log('\nOne report for a paid single, then no more.');
+  sessions.cs_live_noorder = paidSession('cs_live_noorder', 'single');
+  var none = await look('cs_live_noorder');
+  ok('a paid session with no stored order is refused', none.status === 'refused' && sent.length === 0, JSON.stringify(none));
   sessions.cs_live_one = paidSession('cs_live_one', 'single');
+  var one = stored('cs_live_one', 'single');
   var first = await look('cs_live_one');
   ok('first lookup answers from the (stubbed) supplier', first.status === 'ok' && sent.length === 1, JSON.stringify(first).slice(0, 120));
+  store.saveReport(one, 'H220COU', first.result, null);
   var again = await look('cs_live_one');
-  ok('the second use of the same session is refused', again.status === 'used_up', JSON.stringify(again));
+  ok('once the report is stored the same session is refused', again.status === 'used_up', JSON.stringify(again));
   ok('still one supplier request', sent.length === 1, sent);
-  ok('the claim is a row in orders.db', store.claimPaidCall('cs_live_one#1', 'oneauto') === false);
+  ok('the try is a row in orders.db', claims('cs_live_one') === 'cs_live_one#1', claims('cs_live_one'));
 
-  console.log('\nA bundle of three: k = 1..3, never a fourth.');
+  console.log('\nA bundle of three: three reports, never a fourth.');
   sessions.cs_live_three = paidSession('cs_live_three', 'three');
-  var got = [];
-  for (var k = 0; k < 4; k++) got.push((await look('cs_live_three')).status);
+  var three = stored('cs_live_three', 'three'), got = [];
+  for (var k = 0; k < 4; k++) { var g = await look('cs_live_three'); got.push(g.status); if (g.status === 'ok') store.saveReport(three, 'AB' + k, g.result, null); }
   ok('three lookups, then used up', got.join(',') === 'ok,ok,ok,used_up', got);
   ok('three more supplier requests, four in all', sent.length === 4, sent.length);
-  var beyond = await guard.assertPaidCallAllowed({ supplier: 'oneauto', stripeSessionId: 'cs_live_three', unit: 4 }).then(function(){ return 'allowed'; }, function(e){ return e.message; });
-  ok('unit 4 on a three pack is refused', /unit beyond/.test(beyond), beyond);
-  var reuse = await guard.assertPaidCallAllowed({ supplier: 'oneauto', stripeSessionId: 'cs_live_three', unit: 2 }).then(function(){ return 'allowed'; }, function(e){ return e.message; });
-  ok('unit 2 again is refused', /already used/.test(reuse), reuse);
+  sessions.cs_live_small = paidSession('cs_live_small', 'single'); /* Stripe says one, the row says three: the smaller counts */
+  var small = stored('cs_live_small', 'three');
+  store.saveReport(small, 'AB1', (await look('cs_live_small')).result, null);
+  ok('never more than Stripe says was bought', (await look('cs_live_small')).status === 'used_up' && sent.length === 5, sent.length);
 
-  console.log('\nThe claim is taken before the request, so a failed request cannot be retried for free.');
+  console.log('\nThe try is taken before the request. A dropped line does not use the report up, and it stops after three.');
   sessions.cs_live_crash = paidSession('cs_live_crash', 'single');
-  failNext = true;
-  var crashed = await look('cs_live_crash');
-  var retry = await look('cs_live_crash');
-  ok('the failed request is an error, the retry is refused', crashed.status === 'error' && retry.status === 'used_up', crashed.status + ' ' + retry.status);
+  var crash = stored('cs_live_crash', 'single'), saw = [];
+  for (var c = 0; c < 5; c++) { failNext = c < 3; saw.push((await look('cs_live_crash')).status); }
+  ok('three errors, then refused, with nothing more sent', saw.join(',') === 'error,error,error,tries_used,tries_used' && sent.length === 8, saw + ' sent ' + sent.length);
+  ok('the credit was never used', store.getOrder(crash).used === 0 && store.getOrder(crash).calls === 3);
+  sessions.cs_live_both = paidSession('cs_live_both', 'three'); stored('cs_live_both', 'three');
+  var both = await Promise.all([look('cs_live_both'), look('cs_live_both')]);
+  ok('two at the same moment for one payment: one is sent', both.map(function(x){ return x.status; }).sort().join() === 'ok,refused' && sent.length === 9, sent.length);
+  sessions.cs_live_back = paidSession('cs_live_back', 'three');
+  store.markRefunded(stored('cs_live_back', 'three'));
+  ok('a refunded payment is refused, though Stripe still calls it paid', (await look('cs_live_back')).status === 'refunded' && sent.length === 9, sent.length);
   restore();
 
   console.log('\nStatic: only lib/paid.js reaches the supplier, and only through the guard.');
