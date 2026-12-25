@@ -50,7 +50,7 @@ def blocks(f,first):
 if __name__=='__main__':
     f=sys.stdin.buffer; head=f.readline(); print('header',head[:300],file=sys.stderr); d='|' if head.count(b'|')>head.count(b',') else ','
     names=['bike','bikeage','car','mil','mh','mhmil','ev','evmil','van','vanmil','area','tot']; T=[collections.Counter() for _ in names]; n=0
-    with mp.Pool(4,init,(d,)) as pool:
+    with mp.get_context('fork').Pool(4,init,(d,)) as pool:
         for r in pool.imap_unordered(work,blocks(f,b''),chunksize=1):
             n+=1
             for a,b in zip(T,r): a.update(b)

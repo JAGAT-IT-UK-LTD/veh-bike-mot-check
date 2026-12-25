@@ -28,20 +28,22 @@ def load(z):
                 if rest: yield rest
                 return
             i=b.rfind(b'\n'); yield rest+b[:i]; rest=b[i+1:]
-    with mp.Pool(4,init,(d,)) as pool: parts=list(pool.imap_unordered(work,bl(),chunksize=1))
+    with mp.get_context('fork').Pool(4,init,(d,)) as pool: parts=list(pool.imap_unordered(work,bl(),chunksize=1))
     return [np.concatenate([x[i] for x in parts]) for i in range(5)]
 def pick(a,last):
     o=np.lexsort((a[1],a[0])); a=[x[o] for x in a]; n=len(a[0]); keep=np.ones(n,bool)
     if last: keep[:-1]=a[0][1:]!=a[0][:-1]
     else: keep[1:]=a[0][1:]!=a[0][:-1]
     return [x[keep] for x in a]
-A=pick(load(sys.argv[1]),True); B=pick(load(sys.argv[2]),False)
-c,i,j=np.intersect1d(A[0],B[0],assume_unique=True,return_indices=True)
-m0=A[2][i].astype(np.int64); m1=B[2][j].astype(np.int64); age=B[3][j]; mk=B[4][j]; d=m1-m0; out={'cars_2022':int(len(A[0])),'cars_2023':int(len(B[0])),'cars_in_both':int(len(c))}
-def row(s):
-    n=int(s.sum()); dd=d[s]; a=m0[s]; r={'n':n}
-    for t in (0,100,500,1000,5000,10000,20000,50000): r['down_more_than_%d'%t]=int((dd<-t).sum())
-    # the shape of a clock that was wound back: still a believable car, 10 to 70 percent gone, at least 10,000 miles gone, not a lost digit
-    x=m1[s]; share=np.where(a>0,-dd/np.maximum(a,1),0); r['wound_back_shape']=int(((dd<-10000)&(share>=0.10)&(share<=0.70)&(x>10000)).sum()); r['lost_digit_shape']=int(((x*8<a)&(dd<-5000)).sum()); r['km_shape']=int((np.abs(m1[s]/np.maximum(a,1)-0.6214)<0.03).sum()); r['median_year_miles']=int(np.median(dd[(dd>=0)&(dd<100000)])) if n else 0; return r
-out['all']=row(np.ones(len(d),bool)); out['by_age']={int(k):row(age==k) for k in range(3,26)}; out['by_make']={MAKES[k]:row(mk==k) for k in range(len(MAKES)) if (mk==k).any()}
-json.dump(out,open('drops.json','w'),indent=1); print(json.dumps(out['all']),out['cars_in_both'],file=sys.stderr)
+def main():
+    A=pick(load(sys.argv[1]),True); B=pick(load(sys.argv[2]),False)
+    c,i,j=np.intersect1d(A[0],B[0],assume_unique=True,return_indices=True)
+    m0=A[2][i].astype(np.int64); m1=B[2][j].astype(np.int64); age=B[3][j]; mk=B[4][j]; d=m1-m0; out={'cars_2022':int(len(A[0])),'cars_2023':int(len(B[0])),'cars_in_both':int(len(c))}
+    def row(s):
+        n=int(s.sum()); dd=d[s]; a=m0[s]; r={'n':n}
+        for t in (0,100,500,1000,5000,10000,20000,50000): r['down_more_than_%d'%t]=int((dd<-t).sum())
+        # the shape of a clock that was wound back: still a believable car, 10 to 70 percent gone, at least 10,000 miles gone, not a lost digit
+        x=m1[s]; share=np.where(a>0,-dd/np.maximum(a,1),0); r['wound_back_shape']=int(((dd<-10000)&(share>=0.10)&(share<=0.70)&(x>10000)).sum()); r['lost_digit_shape']=int(((x*8<a)&(dd<-5000)).sum()); r['km_shape']=int((np.abs(m1[s]/np.maximum(a,1)-0.6214)<0.03).sum()); r['median_year_miles']=int(np.median(dd[(dd>=0)&(dd<100000)])) if n else 0; return r
+    out['all']=row(np.ones(len(d),bool)); out['by_age']={int(k):row(age==k) for k in range(3,26)}; out['by_make']={MAKES[k]:row(mk==k) for k in range(len(MAKES)) if (mk==k).any()}
+    json.dump(out,open('drops.json','w'),indent=1); print(json.dumps(out['all']),out['cars_in_both'],file=sys.stderr)
+if __name__=='__main__': main()
