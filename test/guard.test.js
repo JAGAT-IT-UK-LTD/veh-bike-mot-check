@@ -31,6 +31,7 @@ require('http').request = fakeRequest;
 
 var store = require('../lib/store');
 var paid = require('../lib/paid');
+paid.approval.experian = true; /* in this process only: the guard behind it is what is tested here, test/approval.test.js tests the approval */
 var shop = require('../lib/shop');
 var sessions = {};
 function stripeReq(method, p){

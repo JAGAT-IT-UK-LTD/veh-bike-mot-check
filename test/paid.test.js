@@ -19,6 +19,8 @@ var app = require('../server.js');
 var shop = require('../lib/shop');
 var store = require('../lib/store');
 var model = require('../report/model');
+/* The report is not on sale until Experian approves this site (lib/paid.js). On in this process only, to test the shop. */
+require('../lib/paid').approval.experian = true;
 
 var failed = 0;
 function ok(label, pass, saw) {

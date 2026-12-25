@@ -47,8 +47,8 @@ jobs:
           node-version: "22"
       - name: install (pdfkit, pdfjs-dist, canvas, nodemailer)
         run: npm ci --no-audit --no-fund
-      - name: paid report, locked flow and paid call guard tests, recorded fixtures, no network, no paid call
-        run: node test/history.test.js && node test/paid.test.js && node test/guard.test.js
+      - name: paid report, locked flow, paid call guard and Experian approval tests, recorded fixtures, no network, no paid call
+        run: npm test
       - uses: docker/setup-buildx-action@v3
       - uses: docker/login-action@v3
         if: github.event_name != 'pull_request'
@@ -92,17 +92,17 @@ jobs:
           done
           home=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/ || true)
           hc=$(curl -s http://127.0.0.1:8080/history-check || true)
-          ship=$(printf '%s' "$hc" | grep -o '"shippingDetails"' | wc -l | tr -d ' ')
-          ret=$(printf '%s' "$hc" | grep -o '"returnPolicyCategory":"https://schema.org/MerchantReturnNotPermitted"' | wc -l | tr -d ' ')
-          fake=$(printf '%s' "$hc" | grep -c -E '"aggregateRating"|"@type":"Review"' || true)
-          echo "history-check offers: shippingDetails $ship, return policy $ret, rating or review $fake"
+          # No keys and no Experian approval here, so nothing is on sale and no Offer may show. The three priced Offers
+          # with delivery and return fields are checked in test/approval.test.js, with the approval on.
+          offers=$(printf '%s' "$hc" | grep -c -E '"@type":"(Offer|Product|Review)"|"aggregateRating"' || true)
+          echo "history-check: ${#hc} characters, lines with an Offer, Product, rating or review: $offers"
           docker logs smoke 2>&1 | tail -10
           echo "healthz: $body"
           echo "home: $home"
           docker rm -f smoke >/dev/null
           echo "$body" | grep -q "\"commit\":\"${GITHUB_SHA::7}\""
           test "$home" = 200
-          test "$ship" = 3 && test "$ret" = 3 && test "$fake" = 0
+          test "${#hc}" -gt 5000 && test "$offers" = 0
       - name: smoke, the image draws two blurred report pages inside 256 MB (recorded MOT file, no network)
         run: |
           IMG="$IMAGE:${GITHUB_SHA::7}"

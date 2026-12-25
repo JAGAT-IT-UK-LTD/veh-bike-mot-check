@@ -1,5 +1,7 @@
 # Pricing and margin, bike history report
 
+**Not on sale since 25 Dec 2026**, until Experian approves this site (BRIEF.md). These are the prices for when it is.
+
 R, 12 Dec 2026: "R ALSO BUNDLE SEARCH O SELL DIO PRICE PROFIT RHEKE SET KORE DIO AMAR YES ACHE".
 Manager confirmed the prices the same day: £3.99 one report, £9.99 for 3, £14.99 for 5.
 
@@ -21,7 +23,7 @@ Pack profits assume every credit is used. Unused credits cost nothing, so a pack
 - The supplier is called only for a paid credit, once per (order, registration). A second click on the same plate reads the stored report.
 - A lookup that finds no vehicle, or an error, does not use the credit. The supplier is still called at most as many times as the plan bought (1, 3 or 5): `lib/guard.js` claims `<sessionId>#<k>` before each call (R, 14 Dec 2026).
 - If One Auto refuses the account (401, 402, 403, no credit, service not enabled), the shop latches closed (`supplier_off` in the store) and the pay box says the report is coming soon. The free MOT check carries on.
-- `SHOP_OPEN=1` in the box env is the switch, set by the Manager once the box keys are in place. Never prove it with a real lookup (R, 14 Dec 2026: no paid call while testing).
+- `SHOP_OPEN=1` in the box env opens the shop only when `approval.experian` in `lib/paid.js` is true as well (25 Dec 2026, false now). Set by the Manager once the box keys are in place. Never prove it with a real lookup (R, 14 Dec 2026: no paid call while testing).
 - No test, smoke or deploy step calls the supplier. Tests use recorded files in `test/fixtures/`.
 
 ## Hook lines (SALES-HOOKS), and where each fact comes from

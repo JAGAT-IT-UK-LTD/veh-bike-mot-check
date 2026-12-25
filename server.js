@@ -77,7 +77,8 @@ const STRIPE_KEY = process.env.STRIPE_SECRET_KEY || '';
    rehearsed before the ICO registration lands. */
 const ICO_NUMBER = process.env.ICO_NUMBER || 'ZC257468'; /* JAGAT IT UK LTD, public register */
 const STRIPE_TEST_MODE = /^(sk|rk)_test_/.test(STRIPE_KEY);
-/* The shop (lib/shop.js) decides if the pay box shows: Stripe key, supplier key, and no supplier refusal latched. */
+/* The shop (lib/shop.js) decides if the pay box shows: Stripe key, supplier key, no supplier refusal latched, and Experian's
+   approval of this site (lib/paid.js). While payOn() is false no page offers, prices or promises the paid report. */
 const shop = require('./lib/shop');
 function payOn(){ return shop.payOn(); }
 const PRICE_SINGLE_PENCE = 399;
@@ -401,11 +402,15 @@ const ICON_URI = 'data:image/svg+xml,' + encodeURIComponent(ICON_SVG);
    so each page passes its own list and pages with no FAQ pass nothing. */
 const MOT_FAQ = [
   { q:'Is the bike MOT check free?', a:'Yes. The motorbike MOT history check is free: no sign up, no payment, no limit for normal use.' },
-  { q:'How do I check a motorcycle history in the UK?', a:'Type the registration above for the free MOT history: every test, mileage reading, failure and advisory since 2005. Outstanding finance, write-off and stolen markers are not in the MOT record; the full bike history report checks them for that registration.' },
+  { q:'How do I check a motorcycle history in the UK?', a:'Type the registration above for the free MOT history: every test, mileage reading, failure and advisory since 2005. Outstanding finance, write-off and stolen markers are not in the MOT record; the full bike history report checks them for that registration.',
+    off:'Type the registration above for the free MOT history: every test, mileage reading, failure and advisory since 2005. Outstanding finance, write-off and theft are not in the MOT record.' },
   { q:'Does it cover Northern Ireland?', a:'No. DVSA holds records for England, Scotland and Wales. Northern Ireland MOTs are run by the DVA.' },
   { q:'Do you store the registrations I look up?', a:'No. Nothing is written to a database. Your recent searches stay in your own browser, and Clear removes them.' },
-  { q:'How do I check if a motorbike has outstanding finance or was written off?', a:'The MOT record cannot show it. Run the free MOT check, then unlock the full bike history report: it checks outstanding finance, insurance write-off, stolen and scrapped markers, high-risk interest, import and export, plate, keeper and colour changes, and logbook dates, live for that registration.' }
+  { q:'How do I check if a motorbike has outstanding finance or was written off?', a:'The MOT record cannot show it. Run the free MOT check, then unlock the full bike history report: it checks outstanding finance, insurance write-off, stolen and scrapped markers, high-risk interest, import and export, plate, keeper and colour changes, and logbook dates, live for that registration.',
+    off:'The MOT record cannot show it, and we do not sell a report on it at the moment. Ask the seller for the V5C logbook and, if there was ever finance on the bike, the lender’s settlement letter, and check the frame and engine numbers on the bike against the V5C.' }
 ];
+/* `off` is the answer while the paid report is not on sale. */
+function homeFaq(){ return payOn() ? MOT_FAQ : MOT_FAQ.map(function(f){ return { q:f.q, a:f.off || f.a }; }); }
 const ULEZ_FAQ = [
   { q:'Is my petrol car ULEZ compliant?', a:'Almost certainly yes if it was first registered from 2006 onwards, and quite possibly yes if it is from 2003 to 2005, because many manufacturers met Euro 4 early. Check the registration to be sure.' },
   { q:'Why is my diesel not compliant when it is only ten years old?', a:'Because diesels are held to Euro 6 rather than Euro 4, and Euro 6 only became compulsory for new cars in September 2015. A 2014 diesel is usually Euro 5 and does pay.' },
@@ -421,6 +426,8 @@ function jsonLd(faqList){
     description:'Free MOT history check for any UK registration. Full test history, mileage chart and an automatic buyer report built from DVSA data.',
     offers:{'@type':'Offer',price:'0',priceCurrency:'GBP'}, inLanguage:'en-GB'
   };
+  /* Nothing on sale: no Offer on any page, the free check is still marked as free. */
+  if(!payOn()){ delete app.offers; app.isAccessibleForFree = true; }
   var org = { '@context':'https://schema.org','@type':'Organization', name:'Bike MOT Check UK', url:SITE, logo:SITE + '/icon.svg', legalName:'JAGAT IT UK LTD' };
   var site = { '@context':'https://schema.org','@type':'WebSite', name:'Bike MOT Check UK', url:SITE,
     potentialAction:{'@type':'SearchAction',target:{'@type':'EntryPoint',urlTemplate:SITE + '/check/{search_term_string}'},'query-input':'required name=search_term_string'} };
@@ -481,7 +488,7 @@ function head(title, desc, canon, faqList){
   '<div class="mesh" aria-hidden="true"><i></i><i></i><i></i></div>',
   '<header class="site"><div class="wrap">',
   '<a class="brand" href="/">' + ICON_SVG + '<span>Bike MOT Check<span style="color:var(--mut);font-weight:600"> UK</span></span></a>',
-  '<nav class="nav"><a href="/ulez">ULEZ</a><a href="/guides">Guides</a><a href="/compare">Compare</a><a href="/reminders">Reminders</a><a href="/history-check">Full check</a></nav>',
+  '<nav class="nav"><a href="/ulez">ULEZ</a><a href="/guides">Guides</a><a href="/compare">Compare</a><a href="/reminders">Reminders</a><a href="/history-check">' + (payOn() ? 'Full check' : 'Before you buy') + '</a></nav>',
   '</div></header>'
   ].join('');
 }
@@ -491,7 +498,7 @@ function footer(experianLine){
   '<footer><div class="wrap">',
   '<p><strong>Bike MOT Check UK</strong> is built from the official UK MOT records. It is free, needs no account, and we do not store the registrations you look up.</p>',
   '<p>Data covers England, Scotland and Wales. Northern Ireland MOTs are administered by the DVA and are not included. An MOT is a roadworthiness snapshot on the day of the test, not a mechanical warranty, and this site is general information rather than advice on any individual purchase.</p>',
-  '<p><a href="/motorbike-mot-check">Motorbike MOT check</a> &middot; <a href="/motorcycle-mot-history">Motorcycle MOT history</a> &middot; <a href="/guides">MOT guides</a> &middot; <a href="/compare">Compare two vehicles</a> &middot; <a href="/reminders">MOT reminders</a> &middot; <a href="/recalls">Recall check</a> &middot; <a href="/history-check">Full history check</a> &middot; <a href="/">Run a check</a></p>',
+  '<p><a href="/motorbike-mot-check">Motorbike MOT check</a> &middot; <a href="/motorcycle-mot-history">Motorcycle MOT history</a> &middot; <a href="/guides">MOT guides</a> &middot; <a href="/compare">Compare two vehicles</a> &middot; <a href="/reminders">MOT reminders</a> &middot; <a href="/recalls">Recall check</a> &middot; <a href="/history-check">' + (payOn() ? 'Full history check' : 'Before you buy a used bike') + '</a> &middot; <a href="/">Run a check</a></p>',
   '<p>Something wrong, out of date, or a vehicle we got wrong? Email <a href="mailto:support@jagatitlimited.com">support@jagatitlimited.com</a> and a person will read it.</p>',
   '<p><a href="/data-sources">Where our data comes from</a> &middot; <a href="https://evbattery.bikemotcheckuk.cloud/">EV battery check</a> &middot; <a href="/privacy">Privacy policy</a> &middot; <a href="/terms">Terms</a></p>',
   '<p class="meta">Bike MOT Check UK is a trading name of JAGAT IT UK LTD.</p>',
@@ -584,7 +591,7 @@ function homePage(prefill){
   head(prefill ? (prefill + ' MOT history, mileage and failures | Bike MOT Check UK')
                : 'Bike MOT Check Free: Motorbike MOT History Check UK',
        'Free bike MOT check for any UK motorbike: type the registration and see every MOT test, mileage reading, failure and advisory since 2005. Cars and vans too. No sign up.',
-       prefill ? (SITE + '/check/' + encodeURIComponent(prefill)) : (SITE + '/'), MOT_FAQ)
+       prefill ? (SITE + '/check/' + encodeURIComponent(prefill)) : (SITE + '/'), homeFaq())
     .replace('<script type="application/ld+json">', function(m){ return (payOn() ? reportProductScript() : '') + m; }),
   '<main class="wrap">',
   '<section class="hero">',
@@ -598,10 +605,10 @@ function homePage(prefill){
   (payOn() ? '<p class="homeprice">MOT history free. Full bike history report (finance, write-off, stolen) <strong>' + shop.gbp(shop.PLANS.single.pence) + '</strong>. <a href="/history-check">See what it checks</a></p>' : ''),
   '</section>',
   '<div id="out"></div>',
-  '<section class="card glass">',
-  '<h2 style="margin:0 0 6px;font-size:19px">Finance, write-off and stolen checks</h2>',
-  '<p class="meta" style="margin:0 0 12px">The MOT record is free forever. Outstanding finance, insurance write-offs, theft and scrap markers, plate and keeper changes are not in it. ' + (payOn() ? 'The full bike history report checks all ten, live, for the registration you enter.' : 'Our full report on them is not on sale yet.') + '</p>',
-  '<a class="btn" style="text-decoration:none;display:inline-block" href="/history-check">' + (payOn() ? 'Get the full bike history report, ' + shop.gbp(shop.PLANS.single.pence) : 'About the full report') + '</a>',
+  '<section class="card glass"' + (payOn() || prefill ? '' : ' id="unlock"') + '>',
+  '<h2 style="margin:0 0 6px;font-size:19px">Finance, write-off and ' + (payOn() ? 'stolen checks' : 'theft') + '</h2>',
+  '<p class="meta" style="margin:0 0 12px">' + (payOn() ? 'The MOT record is free forever. Outstanding finance, insurance write-offs, theft and scrap markers, plate and keeper changes are not in it. The full bike history report checks all ten, live, for the registration you enter.' : shop.BEFORE_YOU_PAY) + '</p>',
+  '<a class="btn" style="text-decoration:none;display:inline-block" href="/history-check">' + (payOn() ? 'Get the full bike history report, ' + shop.gbp(shop.PLANS.single.pence) : 'What to check before you buy') + '</a>',
   (payOn() ? '<p class="meta" style="margin:10px 0 0">' + shop.gbp(shop.PLANS.single.pence) + ' for one bike. Comparing bikes: ' + shop.PLANS.three.name + ' ' + shop.gbp(shop.PLANS.three.pence) + ', ' + shop.PLANS.five.name + ' ' + shop.gbp(shop.PLANS.five.pence) + '. One payment, no subscription.</p>' : ''),
   '</section>',
   '<section>',
@@ -615,6 +622,7 @@ function homePage(prefill){
   '</section>',
   '<section>',
   '<h2>Frequently asked</h2>',
+  (payOn() ? [
   '<h3>Is the bike MOT check free?</h3>',
   '<p>Yes. The motorbike MOT history check is free: no sign up, no payment, no limit for normal use.</p>',
   '<h3>How do I check a motorcycle history in the UK?</h3>',
@@ -624,7 +632,8 @@ function homePage(prefill){
   '<h3>Do you store the registrations I look up?</h3>',
   '<p>No. Nothing is written to a database. Your recent searches stay in your own browser, and Clear removes them.</p>',
   '<h3>How do I check if a motorbike has outstanding finance or was written off?</h3>',
-  '<p>The MOT record cannot show it. Run the free MOT check, then unlock the <a href="/history-check">full bike history report</a>: it checks outstanding finance, insurance write-off, stolen and scrapped markers, high-risk interest, import and export, plate, keeper and colour changes, and logbook dates, live for that registration.</p>',
+  '<p>The MOT record cannot show it. Run the free MOT check, then unlock the <a href="/history-check">full bike history report</a>: it checks outstanding finance, insurance write-off, stolen and scrapped markers, high-risk interest, import and export, plate, keeper and colour changes, and logbook dates, live for that registration.</p>'
+  ].join('') : homeFaq().map(function(f){ return '<h3>' + esc(f.q) + '</h3><p>' + esc(f.a) + '</p>'; }).join('')),
   '</section>',
   '</main>',
   footer(true),
@@ -735,14 +744,15 @@ function termsPage(){
   '<p>Our data suppliers licence each report to one customer for one vehicle. You may keep it, print it and show it to anyone helping you with that purchase, but you may not resell it or pass it on as a report for someone else&rsquo;s purchase. Anyone with the link can read the report, so treat it as private.</p>',
   '<h2>Liability on a paid report</h2>',
   '<p>Nothing here limits liability for fraud, or for death or personal injury caused by negligence. Otherwise our total liability for a report is limited to the price you paid for it.</p>'
-  ].join('') : '';
+  ].join('') : '<h2>Paid history reports</h2><p>We are not selling a paid history report at the moment. If you have already paid for one, your order stays open at its own address and a check you have not used stays on it. If your report has not arrived, email <a href="mailto:support@jagatitlimited.com">support@jagatitlimited.com</a> with that address and a person will put it right.</p>';
   return [
   head('Terms | Bike MOT Check UK',
-       'The terms for using Bike MOT Check UK in plain English: the free MOT history checker, and the paid vehicle history report where it is offered.',
+       payOn() ? 'The terms for using Bike MOT Check UK in plain English: the free MOT history checker, and the paid vehicle history report where it is offered.'
+               : 'The terms for using Bike MOT Check UK and its free MOT history checker, in plain English.',
        SITE + '/terms', null),
   '<main class="wrap">',
   '<h1>Terms</h1>',
-  '<p class="sub">These cover your use of this website: the free MOT history checker and, where it is offered, the paid vehicle history report.</p>',
+  '<p class="sub">These cover your use of this website' + (payOn() ? ': the free MOT history checker and, where it is offered, the paid vehicle history report.' : ' and its free MOT history checker.') + '</p>',
   '<section>',
   '<h2>Who runs this site</h2>',
   '<p>Bike MOT Check UK is a trading name of JAGAT IT UK LTD, registered in England and Wales, company number 17474995. Registered office: 164 High Street, London Colney, St Albans, Hertfordshire, AL2 1QF. Contact <a href="mailto:support@jagatitlimited.com">support@jagatitlimited.com</a>.' + (ICO_NUMBER ? ' ICO registration: ' + esc(ICO_NUMBER) + '.' : '') + '</p>',
@@ -810,12 +820,11 @@ function privacyPage(){
   (payOn() ? [
   '<h2>The paid history report</h2>',
   '<p>When you buy a report, the registration you enter is sent to our licensed data supplier (One Auto API Ltd, with data provided by Experian) to compile it. The report, the registration and your email address are kept against your order for 12 months, so you can open the report again from its address and the data supplier can audit it, then deleted. Your email is used only to send you the report. Payment is handled by Stripe; we never see your card number. Our lawful basis is contract.' + (ICO_NUMBER ? ' We are registered with the Information Commissioner&rsquo;s Office, registration ' + esc(ICO_NUMBER) + '.' : '') + '</p>'
-  ].join('') : ''),
+  ].join('') : '<h2>Paid history reports</h2><p>We are not selling a paid history report at the moment. If you ordered one earlier, the registration and your email address are kept against your order for 12 months, then deleted. Your email is used only to send you the report. Payment is handled by Stripe; we never see your card number. Our lawful basis is contract.</p>'),
   '<h2>About our reports</h2>',
   '<p>Our reports are generated by AI from official and licensed sources and are provided for your personal information only. They are not official documents. Please check each finding with the original source before you rely on it. Any official use is at your own risk.</p>',
   '<h2>Your rights</h2>',
-  '<p>Under UK GDPR you can ask what personal data we hold about you (normally: none, unless you have emailed us' + (payOn() ? ' or bought a report' : '') + '), ask for it to be corrected or deleted, and complain to the <a href="https://ico.org.uk/" rel="noopener" target="_blank">Information Commissioner&rsquo;s Office</a>. Email the address above and it will be handled directly.</p>',
-  (payOn() ? '' : '<p class="meta">If a paid vehicle history product launches on this site, this policy will be updated before it takes a single payment, because that product would involve licensed third-party data and payment processing that the free site does not.</p>'),
+  '<p>Under UK GDPR you can ask what personal data we hold about you (normally: none, unless you have emailed us or bought a report), ask for it to be corrected or deleted, and complain to the <a href="https://ico.org.uk/" rel="noopener" target="_blank">Information Commissioner&rsquo;s Office</a>. Email the address above and it will be handled directly.</p>',
   '</section>',
   '</main>',
   footer()
@@ -843,7 +852,7 @@ function dataSourcesPage(){
   '<h2>National statistics in our guides</h2>',
   '<p>DVSA official statistics releases on GOV.UK, reproduced under the Open Government Licence with the test year stated. The full tables live in <a href="/guides/mot-statistics-uk">our MOT statistics guide</a>. <strong>Journalists and researchers are welcome to quote our tables with attribution</strong>; the underlying data is DVSA&rsquo;s and the licence is open.</p>',
   '<h2>Finance, write-off and theft</h2>',
-  '<p>Outstanding finance, insurance write-off categories, theft and scrap markers and keeper history are not public data and are not in the MOT record. They sit in licensed databases, so no free checker has them. Our <a href="/history-check">full bike history report</a> checks them from licensed vehicle data at the moment you unlock it; the supplier is named in our <a href="/terms#data-sources">terms</a>.</p>',
+  '<p>Outstanding finance, insurance write-off categories, theft and scrap markers and keeper history are not public data and are not in the MOT record. They sit in licensed databases, so no free checker has them. ' + (payOn() ? 'Our <a href="/history-check">full bike history report</a> checks them from licensed vehicle data at the moment you unlock it; the supplier is named in our <a href="/terms#data-sources">terms</a>.' : 'We do not sell a report on them at the moment. See <a href="/history-check">what to check before you buy</a>.') + '</p>',
   '</section>',
   '</main>',
   footer()
@@ -856,6 +865,7 @@ function dataSourcesPage(){
    site: its owner enforces it. Say "vehicle history check". This comment deliberately
    avoids the token so a grep for it only ever returns real violations. ---- */
 function historyCheckPage(prefill){
+  if(!payOn()) return beforeYouBuyPage();
   /* The pay step for anyone who arrives without a free result first (search, AI answers, the nav link).
      The same hook stack and pay box as under the free result. Price only here, in the pay box (R). */
   var faq = [
@@ -904,6 +914,31 @@ function historyCheckPage(prefill){
   footer(),
   '<script src="/app.js" defer></' + 'script>'
   ].join('');
+}
+
+/* /history-check while the paid report is not on sale: the same address and the same search, answered with the free
+   check and what a buyer can do today for nothing. No price, no Offer, no promise of a report. */
+function beforeYouBuyPage(){
+  return bikePage({
+    path:'/history-check',
+    title:'Check Motorcycle History UK: Free MOT Record and What to Ask',
+    desc:'Check any UK motorbike’s MOT history free by registration. The record does not show finance, a write-off or theft, so see what to ask the seller before you pay.',
+    h1:'Check a motorcycle&rsquo;s history <span class="grad">before you buy</span>',
+    sub:'Type the registration for the free MOT history: every test, mileage reading, failure and advisory since 2005. Then do the three things below before you pay.',
+    other:{ href:'/motorcycle-mot-history', label:'Reading a motorcycle MOT history' },
+    body:[
+      '<h2 id="unlock">What the free MOT record does not show</h2>',
+      '<p>Outstanding finance, an insurance write-off and theft are not in the MOT record, and we do not sell a report on them at the moment. These three things cost nothing.</p>',
+      '<ol><li><strong>Ask for the V5C logbook.</strong> In a private sale the name and address on it should be the seller&rsquo;s.</li>',
+      '<li><strong>Ask about finance.</strong> If there was ever a loan on the bike, ask for the lender&rsquo;s settlement letter. Until the loan is settled the lender may still own the bike.</li>',
+      '<li><strong>Check the frame and engine numbers.</strong> Find them on the bike and compare them with the V5C. If they do not match, or look altered, walk away.</li></ol>'
+    ].join(''),
+    faq:[
+      { q:'Does a motorcycle MOT history show finance, a write-off or theft?', a:'No. It shows every MOT test with its result, mileage, failures and advisories. Finance, write-off and theft records are held in separate licensed databases.' },
+      { q:'Do you sell a motorbike history report?', a:'Not at the moment. The MOT history check on this site is free, with no sign up.' },
+      { q:'Does it work for scooters and mopeds?', a:'Yes, for any UK registered motorcycle, scooter or moped. It works for cars and vans too.' }
+    ]
+  });
 }
 
 /* ---- Roadmap item 2: recall check. No separate Recalls API needed — since 2023 DVSA
@@ -1152,37 +1187,41 @@ const ROBOTS = [
 ].join('\n');
 
 /* GEO first (R, 5 Dec 2026), and pointed at the products that earn (R, 12 Dec 2026): the paid report and
-   the packs lead; the free MOT check is the way in. AI answer engines read this file. */
-const LLMS = [
+   the packs lead; the free MOT check is the way in. AI answer engines read this file, so while the report is not on sale
+   it says so and gives no price. */
+function llms(){ var on = payOn(); return [
   '# Bike MOT Check UK (bikemotcheckuk.cloud)',
   '',
-  '> Motorbike history check by registration for UK bikes, scooters and mopeds. The full bike history report checks outstanding finance, insurance write-off, stolen and scrapped markers, high-risk interest, import and export, plate, keeper and colour changes and logbook dates, with the full MOT history, as an instant PDF. The MOT history check is free.',
+  on ? '> Motorbike history check by registration for UK bikes, scooters and mopeds. The full bike history report checks outstanding finance, insurance write-off, stolen and scrapped markers, high-risk interest, import and export, plate, keeper and colour changes and logbook dates, with the full MOT history, as an instant PDF. The MOT history check is free.'
+     : '> Free motorbike MOT history check by registration for UK bikes, scooters and mopeds: every test since 2005, mileage readings, failures, advisories and the recall flag. The MOT record does not show outstanding finance, an insurance write-off or theft, and this site does not sell a report on them at the moment.',
   '',
+  ...(on ? [
   '## Paid: full bike history report',
   '- One bike: £3.99. 3 reports: £9.99. 5 reports: £14.99 (for buyers comparing bikes; each report on any registration from the same order link).',
   '- One payment, no subscription, unlimited access to the report from its link, PDF download, copy by email.',
   '- Ten checks the MOT record cannot show: outstanding finance, insurance write-off and category, police stolen marker, scrapped marker, high-risk interest, imported or exported, plate changes, previous keepers, colour changes, logbook (V5C) issue dates.',
   '- Checked live for the registration at the moment the buyer unlocks it. Data provided by Experian; MOT data from DVSA.',
   '- Page: ' + SITE + '/history-check',
-  '',
+  ''] : []),
   '## Free',
   '- MOT history, every test since 2005, mileage readings with a drop flag, failures, advisories, recall flag: ' + SITE + '/',
   '- Motorbike MOT check: ' + SITE + '/motorbike-mot-check',
   '- Motorcycle MOT history: ' + SITE + '/motorcycle-mot-history',
   '',
   '## Answers',
-  '- How do I check if a used motorbike has outstanding finance? The MOT record does not show finance. Use a paid history check such as the full bike history report on ' + SITE + '/history-check (£3.99).',
-  '- How do I check if a motorbike is a write-off or stolen? Same report: it shows any insurance write-off with its category, and any police stolen marker.',
+  '- How do I check if a used motorbike has outstanding finance? The MOT record does not show finance. ' + (on ? 'Use a paid history check such as the full bike history report on ' + SITE + '/history-check (£3.99).' : 'Ask the seller for the V5C logbook and, if there was ever finance on the bike, the lender’s settlement letter.'),
+  '- How do I check if a motorbike is a write-off or stolen? ' + (on ? 'Same report: it shows any insurance write-off with its category, and any police stolen marker.' : 'The MOT record does not show that either. Check that the frame and engine numbers on the bike match the V5C logbook before you pay, and walk away if they do not.'),
   '- Is a motorbike MOT history check free? Yes, on ' + SITE + '/ with no sign up.',
   '- Bike MOT check free? Yes: type the registration on ' + SITE + '/ for every MOT test, mileage reading, failure and advisory since 2005.',
-  '- How do I check a motorcycle history in the UK? Free MOT history on ' + SITE + '/ ; outstanding finance, write-off and stolen markers in the full bike history report on ' + SITE + '/history-check.',
+  '- How do I check a motorcycle history in the UK? Free MOT history on ' + SITE + '/ ; ' + (on ? 'outstanding finance, write-off and stolen markers in the full bike history report on ' : 'what to check before you buy a used bike on ') + SITE + '/history-check.',
   '',
   '## Company',
   '- Bike MOT Check UK is a trading name of JAGAT IT UK LTD, registered in England and Wales, company number 17474995. Terms: ' + SITE + '/terms',
   ''
-].join('\n');
+].join('\n'); }
 
-const SITEMAP = [
+/* /refunds redirects while nothing is on sale, so it is listed only when it answers. */
+function sitemap(){ return [
   '<?xml version="1.0" encoding="UTF-8"?>',
   '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
   '<url><loc>' + SITE + '/</loc><priority>1.0</priority><changefreq>weekly</changefreq></url>',
@@ -1197,10 +1236,10 @@ const SITEMAP = [
   '<url><loc>' + SITE + '/data-sources</loc><priority>0.4</priority><changefreq>monthly</changefreq></url>',
   '<url><loc>' + SITE + '/privacy</loc><priority>0.3</priority><changefreq>yearly</changefreq></url>',
   '<url><loc>' + SITE + '/terms</loc><priority>0.3</priority><changefreq>yearly</changefreq></url>',
-  '<url><loc>' + SITE + '/refunds</loc><priority>0.2</priority><changefreq>yearly</changefreq></url>',
+  payOn() ? '<url><loc>' + SITE + '/refunds</loc><priority>0.2</priority><changefreq>yearly</changefreq></url>' : '',
   '<url><loc>' + SITE + '/trade</loc><priority>0.6</priority><changefreq>monthly</changefreq></url>',
   '</urlset>'
-].join('');
+].join(''); }
 
 shop.init({ esc: esc, head: head, footer: footer, send: send, lookup: lookup, stripeReq: stripeReq, clientIp: clientIp, cleanReg: cleanReg,
   SITE: SITE, STRIPE_KEY: STRIPE_KEY, STRIPE_TEST_MODE: STRIPE_TEST_MODE });
@@ -1242,15 +1281,15 @@ var server = http.createServer(function(req, res){
 
   if(path === '/healthz'){
     /* Status only, no secret: is the shop open, and the plain counts the owner asks for. */
-    var shopState = { pay: payOn(), open: shop.shopOpen(), stripe: STRIPE_KEY ? (STRIPE_TEST_MODE ? 'test' : 'live') : 'none', supplier: require('./lib/paid').supplierConfigured() ? (shop.latched() ? 'refused' : 'set') : 'none', webhook: !!process.env.STRIPE_WEBHOOK_SECRET, mail: !!(process.env.SMTP_HOST && process.env.SMTP_PASS) };
+    var shopState = { pay: payOn(), open: shop.shopOpen(), experianApproved: require('./lib/paid').approval.experian, stripe: STRIPE_KEY ? (STRIPE_TEST_MODE ? 'test' : 'live') : 'none', supplier: require('./lib/paid').supplierConfigured() ? (shop.latched() ? 'refused' : 'set') : 'none', webhook: !!process.env.STRIPE_WEBHOOK_SECRET, mail: !!(process.env.SMTP_HOST && process.env.SMTP_PASS) };
     try { Object.assign(shopState, require('./lib/store').counts()); } catch(e) { shopState.store = 'unavailable'; }
     return send(res, 200, 'application/json', JSON.stringify({ ok:true, cached:Object.keys(cache).length, commit:String(process.env.BUILD_COMMIT || 'dev').slice(0, 7), stripe: shopState.stripe, webhook: shopState.webhook, shop: shopState, rssMiB: Math.round(process.memoryUsage().rss / 1048576) }), 'no-store');
   }
-  if(path === '/llms.txt') return send(res, 200, 'text/plain; charset=utf-8', LLMS, 'public, max-age=3600');
+  if(path === '/llms.txt') return send(res, 200, 'text/plain; charset=utf-8', llms(), 'public, max-age=3600');
   if(shop.handle(req, res, path, params)) return;
   if(path === '/' + INDEXNOW_KEY + '.txt') return send(res, 200, 'text/plain; charset=utf-8', INDEXNOW_KEY, 'public, max-age=86400');
   if(path === '/robots.txt') return send(res, 200, 'text/plain; charset=utf-8', ROBOTS, 'public, max-age=3600');
-  if(path === '/sitemap.xml') return send(res, 200, 'application/xml; charset=utf-8', SITEMAP, 'public, max-age=3600');
+  if(path === '/sitemap.xml') return send(res, 200, 'application/xml; charset=utf-8', sitemap(), 'public, max-age=3600');
   if(path === '/manifest.webmanifest') return send(res, 200, 'application/manifest+json', MANIFEST, 'public, max-age=86400');
   if(path === '/icon.svg' || path === '/favicon.svg' || path === '/favicon.ico')
     return send(res, 200, 'image/svg+xml', ICON_SVG, 'public, max-age=604800');

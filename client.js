@@ -378,7 +378,7 @@ function reportHtml(v, a){
      + '<button type="button" class="btn ghost js-share" data-reg="' + esc(reg) + '">Share this check</button>'
      + '<button type="button" class="btn ghost js-print">Print or save as PDF</button>'
      + '<a class="btn ghost" style="text-decoration:none" href="/compare?a=' + encodeURIComponent(reg) + '">Compare with another vehicle</a>'
-     + '<a class="btn ghost" style="text-decoration:none" href="#unlock">Finance &amp; write-off check</a>'
+     + '<a class="btn ghost" style="text-decoration:none" href="#unlock">Finance &amp; write-off</a>'
      + '</div>';
   h += '</section>';
   if(SPLIT) h += '</div><aside class="sp-r" id="sp-r"></aside><div class="sp-h">';
@@ -446,10 +446,12 @@ function render(v, reg){
 }
 
 /* FREE-RESULT-LOCKED-PDF: straight under the free result, the buyer's own report, blurred on the
-   server, with the hook stack and the pay box. The server sends nothing when the shop is closed. */
+   server, with the hook stack and the pay box. While nothing is on sale the server sends a short note instead. */
 function loadLocked(out, reg){
   fetch('/api/locked/' + encodeURIComponent(reg)).then(function(r){ return r.status === 200 ? r.text() : ''; }).then(function(html){
-    if(!html) return;
+    /* While nothing is on sale, home and /history-check carry the note themselves: never say it twice. */
+    var own = document.getElementById('unlock');
+    if(!html || (own && !out.contains(own))) return;
     var box = document.createElement('div');
     box.innerHTML = html;
     /* R, 18 Dec 2026: pay block UNDER the report (free result, MOT history), never above it. */
