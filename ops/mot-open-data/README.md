@@ -8,3 +8,5 @@ The figures in our MOT guides come from here, so anyone can run them again.
 - `drops.py` joins two years on the anonymous vehicle number and counts how often the mileage went down.
 - Counted: normal tests (test type NT) that ended in a pass, a pass after rectification, or a fail. A first time fail is a fail or a pass after rectification, the way DVSA counts it.
 - Runs on a free GitHub runner: push to the branch `data/mot-open-data`. Nothing here runs on the website.
+
+`taxi.py` (commit message with `[taxi]`): cars whose MOT passes came 2 to 8 months apart at least twice in 2024 and 2025, the rhythm of a licensed taxi. By model, test area and age. Totals only. `test_taxi.py` runs first on made up cars with known answers.

@@ -31,6 +31,21 @@ jobs:
           python3 ops/mot-open-data/drops.py /mnt/d/r2024.zip /mnt/d/r2025.zip
       - uses: actions/upload-artifact@v4
         with: { name: drops, path: drops.json, retention-days: 30 }
+  taxi:
+    if: contains(github.event.head_commit.message, '[taxi]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          set -euo pipefail
+          sudo mkdir -p /mnt/d && sudo chmod 777 /mnt/d; df -h / /mnt | tail -2; free -g | head -2; B=https://edh-dvsa-data-gov-uk-files-prod.s3.eu-west-1.amazonaws.com
+          python3 -c 'import numpy' 2>/dev/null || pip install -q numpy --break-system-packages
+          python3 ops/mot-open-data/test_taxi.py
+          for y in 2024 2025; do curl -sS --fail --retry 3 -o /mnt/d/r$y.zip $B/dft_test_result_extracts_$y.zip & done; wait
+          python3 ops/mot-open-data/taxi.py /mnt/d/r2024.zip /mnt/d/r2025.zip
+      - uses: actions/upload-artifact@v4
+        with: { name: taxi, path: taxi.json, retention-days: 30 }
   study:
     if: contains(github.event.head_commit.message, '[study]')
     runs-on: ubuntu-latest
