@@ -1,0 +1,32 @@
+name: MOT open data totals
+on:
+  push:
+    branches: [data/mot-open-data]
+permissions:
+  contents: read
+jobs:
+  totals:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          set -euo pipefail
+          curl -sS --fail --retry 3 -o /tmp/r23.zip https://data.dft.gov.uk/anonymised-mot-test/test_data/dft_test_result_2023.zip
+          unzip -l /tmp/r23.zip
+          unzip -p /tmp/r23.zip '*.csv' | python3 ops/mot-open-data/totals.py
+      - uses: actions/upload-artifact@v4
+        with: { name: mot2023, path: mot2023.json, retention-days: 30 }
+  drops:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          set -euo pipefail
+          sudo mkdir -p /mnt/d && sudo chmod 777 /mnt/d
+          for y in 2022 2023; do curl -sS --fail --retry 3 -o /mnt/d/r$y.zip https://data.dft.gov.uk/anonymised-mot-test/test_data/dft_test_result_$y.zip & done; wait
+          python3 -c 'import numpy' 2>/dev/null || pip install -q numpy
+          python3 ops/mot-open-data/drops.py /mnt/d/r2022.zip /mnt/d/r2023.zip
+      - uses: actions/upload-artifact@v4
+        with: { name: drops, path: drops.json, retention-days: 30 }
