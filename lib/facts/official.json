@@ -1,0 +1,13 @@
+{
+ "dvsa": {
+  "url": "https://www.gov.uk/government/statistical-data-sets/mot-testing-data-for-great-britain",
+  "read": "2026-12-25",
+  "year": "April 2025 to March 2026",
+  "bikes": { "tests": 1019745, "firstFail": 13.4, "finalFail": 8.2, "dangerous": 4.11 },
+  "cars": { "firstFail": 27.51, "finalFail": 22.3 }
+ },
+ "carMiles": {
+  "miles": 7100, "what": "average car in England, 2025", "table": "National Travel Survey table NTS0901",
+  "url": "https://www.gov.uk/government/statistical-data-sets/nts09-vehicle-mileage-and-occupancy", "read": "2026-12-25"
+ }
+}

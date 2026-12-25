@@ -13,29 +13,9 @@ function cm(n){ return String(n).replace(/(.)(?=(...)+$)/g,'$1,'); }
 function cleanReg(s){ return String(s||'').toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,12); }
 function plate(r){ return '<span class="miniplate"><span class="gb">GB</span><span class="no">'+esc(r)+'</span></span>'; }
 
-/* Bike detection. The DVSA dataset has no vehicle class, so this is a heuristic.
-   Rule: makes that ONLY sell motorcycles in the UK are treated as bikes outright.
-   Makes that sell both, such as Honda and Suzuki, need strong extra evidence,
-   because calling a car a motorcycle skews the mileage benchmark and the ULEZ standard.
-   When unsure we default to CAR, which is the far more common case. */
-var BIKE_ONLY = ['yamaha','kawasaki','ducati','ktm','triumph','harley-davidson','harley davidson',
-  'aprilia','piaggio','vespa','lexmoto','sinnis','royal enfield','moto guzzi','husqvarna','benelli',
-  'keeway','zontes','mutt','herald','fantic','sym','kymco','mv agusta','indian','norton','bullit',
-  'rieju','beta','gas gas','sherco','lambretta','niu','super soco'];
-var BIKE_MAYBE = ['honda','suzuki','bmw','peugeot','kawasaki motors'];
-function isBike(v){
-  var m = String(v.make == null ? '' : v.make).toLowerCase().trim();
-  if(BIKE_ONLY.indexOf(m) > -1) return true;
-  if(BIKE_MAYBE.indexOf(m) > -1){
-    var e = num(v.engineSize);
-    var fuel = String(v.fuelType == null ? '' : v.fuelType).toUpperCase();
-    /* a sub 900cc petrol from a maker that sells both is almost certainly a bike,
-       because essentially no UK car from these makers is under 900cc */
-    if(e != null && e < 900 && fuel.indexOf('PETROL') > -1) return true;
-  }
-  return false;
-}
-var UK_CAR = 7100, UK_BIKE = 3000, UK_PASS = 78.3;
+/* server.js puts lib/kind.js (is it a motorcycle?) and the figures of lib/facts in front of this file. */
+var KIND = window.BMC_KIND, FACTS = window.BMC_FACTS;
+var isBike = KIND.isBike;
 
 /* ---------- toast ---------- */
 var toastEl = null;
@@ -75,7 +55,14 @@ function analyse(v){
   var tests = raw.filter(function(t){ return !!t.completedDate; });
   tests.sort(function(a,b){ return new Date(a.completedDate) - new Date(b.completedDate); });
   var total = tests.length, passed = 0;
-  tests.forEach(function(t){ if(String(t.testResult||'').toUpperCase().indexOf('PASS')===0) passed++; });
+  /* A retest is a test within 60 days of a fail: only first attempts can be compared with the official first attempt rate. */
+  var firsts = 0, firstFails = 0, lastFail = null;
+  tests.forEach(function(t){
+    var pass = String(t.testResult||'').toUpperCase().indexOf('PASS')===0, x = dt(t.completedDate);
+    if(pass) passed++;
+    if(!(lastFail && x && x - lastFail < 60*86400000)){ firsts++; if(!pass) firstFails++; }
+    lastFail = pass ? null : (x || lastFail);
+  });
   var passRate = total ? Math.round(passed/total*1000)/10 : null;
   var pts = [];
   tests.forEach(function(t){ var m = mi(t), x = dt(t.completedDate); if(m!=null && x && m>0) pts.push({t:x.getTime(), m:m, date:t.completedDate}); });
@@ -99,8 +86,22 @@ function analyse(v){
   var daysLeft = null;
   if(expiry){ var ex = dt(expiry); if(ex) daysLeft = Math.round((ex - new Date())/86400000); }
   return { tests:tests, total:total, passed:passed, passRate:passRate, pts:pts, back:back, apm:apm,
-    dang:dang, themes:themes, gaps:gaps, expiry:expiry, daysLeft:daysLeft, bike:bike,
-    bench: bike?UK_BIKE:UK_CAR, latest: pts.length?pts[pts.length-1].m:null };
+    dang:dang, themes:themes, gaps:gaps, expiry:expiry, daysLeft:daysLeft, bike:bike, noun:bike?'bike':'vehicle',
+    firsts:firsts, firstFails:firstFails, latest: pts.length?pts[pts.length-1].m:null, usual: bike ? usualMiles(v, pts) : null };
+}
+/* No official figure for miles a year on a motorcycle was found, so a bike is compared with bikes of its own age and engine
+   size in the DVSA tests of 2025: a quarter had fewer miles than lo, half fewer than mid, three quarters fewer than hi. */
+function usualMiles(v, pts){
+  var d = dt(v.firstUsedDate) || dt(v.registrationDate), g = KIND.sizeGroup(v), last = pts[pts.length-1];
+  if(!d || !g || !last) return null;
+  var age = Math.floor((last.t - d.getTime())/31557600000), q = FACTS.groups[g].miles[age];
+  return q ? { age:age, label:FACTS.groups[g].label, lo:q[0]*1000, mid:q[1]*1000, hi:q[2]*1000 } : null;
+}
+/* First attempt fail rate to compare with: DVSA's test files of 2025 for a bike of that engine size, else DVSA's own table. */
+function usualFails(v, a){
+  if(!a.bike) return { rate:FACTS.cars, who:'cars and vans up to 3,000 kg' };
+  var g = KIND.sizeGroup(v);
+  return g ? { rate:FACTS.groups[g].rate, who:'motorcycles ' + FACTS.groups[g].label } : { rate:FACTS.allBikes, who:'motorcycles' };
 }
 
 /* ---------- mileage chart ---------- */
@@ -168,7 +169,7 @@ function ulezCheck(v, bike){
   if(fuel.indexOf('ELECTRIC') > -1 || fuel.indexOf('HYDROGEN') > -1 || fuel.indexOf('FUEL CELL') > -1){
     if(fuel.indexOf('PETROL') === -1 && fuel.indexOf('DIESEL') === -1 && fuel.indexOf('HYBRID') === -1){
       res.compliant = true; res.exempt = true; res.standard = 'Zero emission';
-      res.note = 'Fully electric and hydrogen vehicles produce no tailpipe emissions, so they are not charged in any UK zone.';
+      res.note = 'Fully electric and hydrogen vehicles produce no tailpipe emissions, so no zone on our list charges them.';
       return res;
     }
   }
@@ -183,7 +184,7 @@ function ulezCheck(v, bike){
   var threshold, label, plain;
   if(bike){
     threshold = Date.UTC(2007, 6, 1); label = 'Euro 3';
-    plain = 'Motorcycles and mopeds need to meet Euro 3, which generally means first registered from around July 2007.';
+    plain = 'London asks motorcycles and mopeds for Euro 3, which in general means first registered from July 2007.';
   } else if(fuel.indexOf('DIESEL') > -1 || fuel.indexOf('HEAVY OIL') > -1){
     threshold = Date.UTC(2015, 8, 1); label = 'Euro 6';
     plain = 'Diesel cars need to meet Euro 6, which generally means first registered from 1 September 2015. Diesel vans are usually September 2016.';
@@ -212,25 +213,28 @@ function ulezHtml(v, a){
      + '<p class="meta">This vehicle was first used ' + fmt(u.date) + ' and is recorded as ' + esc(String(v.fuelType || 'unknown fuel').toLowerCase()) + '.</p>'
      + '</div></div>';
 
-  if(!ok){
-    h += '<p class="meta">If that is right, here is what it costs to drive into each charging zone.</p>';
-    h += '<table><thead><tr><th>Zone</th><th>Daily charge for a non compliant car</th></tr></thead><tbody>';
-    h += '<tr><td><strong>London ULEZ</strong>, all 32 boroughs</td><td><strong>&pound;12.50</strong>, every day of the year including weekends</td></tr>';
-    h += '<tr><td>Birmingham Clean Air Zone</td><td>&pound;8</td></tr>';
-    h += '<tr><td>Bristol Clean Air Zone</td><td>&pound;9</td></tr>';
-    h += '<tr><td>Bath, Sheffield, Bradford, Portsmouth, Tyneside</td><td>No charge for private cars</td></tr>';
-    h += '<tr><td>Glasgow, Edinburgh, Aberdeen, Dundee</td><td>You cannot pay. Non compliant vehicles are banned, and the penalty starts at &pound;60</td></tr>';
-    h += '</tbody></table>';
-    h += '<p class="meta"><strong>Commuting into London five days a week at &pound;12.50 a day is roughly &pound;3,000 a year.</strong> That is worth knowing before you buy, and it is worth negotiating with.</p>';
+  var z = FACTS.zones;
+  if(a.bike){
+    var pay = z.bikes.filter(function(x){ return x.pays && !u.exempt && (x.id !== 'london' || !ok); });
+    if(pay.length){
+      h += '<p class="meta">If that is right, this is where the bike pays.</p><table><thead><tr><th>Zone</th><th>Charge for this bike</th></tr></thead><tbody>'
+        + pay.map(function(x){ return '<tr><td><strong>' + esc(x.zone) + '</strong></td><td><strong>' + esc(x.charge) + '</strong>. ' + esc(x.hours) + '</td></tr>'; }).join('') + '</tbody></table>';
+    }
+    if(!u.exempt) h += '<p class="meta">' + (ok ? 'It would not pay the London charge. ' : '') + 'The clean air zones in Birmingham, Bristol, Bath, Bradford, Sheffield, Tyneside and Portsmouth do not charge motorcycles, and the Scottish low emission zones do not apply to them. <a href="/ulez#motorcycles">Every zone, with its official page</a>.</p>';
+    if(u.historic) h += '<p class="meta">Oxford has its own zone with its own list of discounts, so check there first if you ride an old bike in. <a href="/ulez#motorcycles">Every zone, with its official page</a>.</p>';
+  } else if(!ok){
+    h += '<p class="meta">If that is right, here is what a car pays in each zone.</p><table><thead><tr><th>Zone</th><th>Charge for a car below the standard</th></tr></thead><tbody>'
+      + z.cars.map(function(x){ return '<tr><td><strong>' + esc(x.zone) + '</strong></td><td>' + esc(x.charge) + '</td></tr>'; }).join('') + '</tbody></table>';
+    h += '<p class="meta"><strong>Driving into London five days a week at &pound;12.50 a day is about &pound;3,000 a year.</strong> That is worth knowing before you buy.</p>';
   } else if(!u.exempt){
-    h += '<p class="meta">On this estimate you would not pay the &pound;12.50 London ULEZ charge, the &pound;8 Birmingham charge or the &pound;9 Bristol charge, and you would not be turned away from the Scottish low emission zones.</p>';
+    h += '<p class="meta">On this estimate it would not pay the London, Birmingham or Bristol charge, and the Scottish low emission zones would let it in. Oxford charges every petrol and diesel car.</p>';
   }
 
   h += '<p class="meta" style="border-top:1px solid var(--line);padding-top:10px;margin-top:12px">'
      + '<strong>This is an estimate, not the official answer.</strong> We work it out from the fuel type and first registration date in the DVSA record, because the actual Euro standard is not published in that dataset. '
      + 'Registration date is a good guide, but the real standard varies by make, model and engine, and some vehicles met the standard early. '
      + 'Before you rely on it, check the free official checker at '
-     + '<a href="https://tfl.gov.uk/modes/driving/check-your-vehicle/" rel="noopener" target="_blank">TfL</a>, which reads the actual vehicle record.</p>';
+     + '<a href="' + esc(z.tfl) + '" rel="noopener" target="_blank">TfL</a>, which reads the actual vehicle record.</p>';
   return h;
 }
 
@@ -243,19 +247,27 @@ function flagsOf(a, v){
     f.push({c:'green', t:'Mileage reads consistently forward',
       d:'Every recorded reading is equal to or higher than the one before it across ' + a.pts.length + ' tests.'});
   }
-  if(a.apm != null){
-    var pc = Math.round(a.apm/a.bench*100);
-    var c = (pc > 150 || pc < 45) ? 'amber' : 'green';
-    f.push({c:c, t:'About ' + cm(a.apm) + ' miles a year',
-      d:'The UK average is roughly ' + cm(a.bench) + ' miles a year for a ' + (a.bike?'motorcycle':'car') + ', so this is around ' + pc + '% of typical use. '
+  if(a.usual){
+    var q = a.usual, over = a.latest > q.hi, under = a.latest < q.lo;
+    f.push({c: over||under ? 'amber' : 'green', t:cm(a.latest) + ' miles at ' + q.age + ' years old',
+      d:'In the 2025 MOT tests of motorcycles ' + q.label + ' at that age, half had under about ' + cm(q.mid) + ' miles and three quarters had under about ' + cm(q.hi) + '. '
+        + (over ? 'This one has more than most, so ask about chain, sprockets, head bearings and valve checks.'
+        : (under ? 'This one has fewer than most. A bike that stands can need tyres, brake fluid, seals and a battery, so check their age.'
+        : 'This one is in the usual range.')) + (a.apm != null ? ' Between its first and last recorded reading it covered about ' + cm(a.apm) + ' miles a year.' : '')});
+  } else if(a.apm != null && a.bike){
+    f.push({c:'green', t:'About ' + cm(a.apm) + ' miles a year', d:'Worked out from the first and last mileage reading on the record.'});
+  } else if(a.apm != null){
+    var pc = Math.round(a.apm/FACTS.carMiles*100);
+    f.push({c:(pc > 150 || pc < 45) ? 'amber' : 'green', t:'About ' + cm(a.apm) + ' miles a year',
+      d:'The average car in England covers about ' + cm(FACTS.carMiles) + ' miles a year (National Travel Survey, 2025). '
         + (pc>150 ? 'High mileage is not automatically bad, but expect more wear on the clutch, suspension and bushes.'
         : (pc<45 ? 'Very low mileage can mean short cold journeys, which are hard on the exhaust, brakes and battery.'
-        : 'That is in the normal range.'))});
+        : 'This one is in the usual range for a car.'))});
   }
-  if(a.passRate != null){
-    var ok = a.passRate >= UK_PASS;
-    f.push({c: ok?'green':'amber', t:'Passed ' + a.passed + ' of ' + a.total + ' tests, ' + a.passRate + '%',
-      d:'The UK average first time pass rate is about ' + UK_PASS + '%. ' + (ok?'This vehicle is at or above that.':'This vehicle is below that, so budget for repair work at test time.')});
+  if(a.firsts){
+    var u = usualFails(v, a), share = Math.round(a.firstFails/a.firsts*1000)/10;
+    f.push({c: share <= u.rate ? 'green' : 'amber', t:'Failed ' + a.firstFails + ' of ' + a.firsts + ' first attempts, ' + share + '%',
+      d:'Across Great Britain about ' + u.rate + '% of first attempts fail for ' + u.who + '. ' + (share <= u.rate ? 'This ' + a.noun + ' is at or below that.' : 'This ' + a.noun + ' is above that, so keep some money back for repairs at test time.')});
   }
   if(a.dang > 0){
     f.push({c:'red', t:a.dang + ' dangerous defect' + (a.dang>1?'s':'') + ' recorded',
@@ -313,15 +325,14 @@ function stats(a, sc){
     var scls = sc.score >= 85 ? 'ok' : sc.score >= 40 ? 'warn' : 'bad';
     h += '<div class="stat"><div class="k">Buyer score</div><div class="v ' + scls + '">' + sc.score + '</div><div class="n">out of 100 &middot; ' + sc.grade + '</div></div>';
   }
-  if(a.latest != null) h += '<div class="stat"><div class="k">Latest mileage</div><div class="v">' + cm(a.latest) + '</div><div class="n">miles at last test</div></div>';
+  if(a.latest != null) h += '<div class="stat"><div class="k">Latest mileage</div><div class="v">' + cm(a.latest) + '</div><div class="n">' + (a.usual ? 'half of bikes this age: under ' + cm(a.usual.mid) : 'miles at last test') + '</div></div>';
   if(a.apm != null){
-    var pc = Math.round(a.apm/a.bench*100);
-    var cls = (pc>150||pc<45) ? 'warn' : 'ok';
-    h += '<div class="stat"><div class="k">Per year</div><div class="v ' + cls + '">' + cm(a.apm) + '</div><div class="n">UK average ' + cm(a.bench) + '</div></div>';
+    var pc = Math.round(a.apm/FACTS.carMiles*100);
+    var cls = !a.bike && (pc>150||pc<45) ? 'warn' : 'ok';
+    h += '<div class="stat"><div class="k">Per year</div><div class="v ' + cls + '">' + cm(a.apm) + '</div><div class="n">' + (a.bike ? 'miles, first to last reading' : 'average car in England ' + cm(FACTS.carMiles)) + '</div></div>';
   }
   if(a.passRate != null){
-    var pcls = a.passRate >= UK_PASS ? 'ok' : 'warn';
-    h += '<div class="stat"><div class="k">Pass rate</div><div class="v ' + pcls + '">' + a.passRate + '%</div><div class="n">' + a.passed + ' of ' + a.total + ' tests</div></div>';
+    h += '<div class="stat"><div class="k">Pass rate</div><div class="v ' + (a.passRate >= 75 ? 'ok' : 'warn') + '">' + a.passRate + '%</div><div class="n">' + a.passed + ' of ' + a.total + ' tests</div></div>';
   }
   var dcls = a.dang > 0 ? 'bad' : 'ok';
   h += '<div class="stat"><div class="k">Dangerous</div><div class="v ' + dcls + '">' + a.dang + '</div><div class="n">defects recorded</div></div>';
@@ -437,7 +448,7 @@ function render(v, reg){
   document.title = r + ' MOT history, mileage and failures | Bike MOT Check UK';
   out.className = SPLIT ? 'sp-on' : '';
   out.innerHTML = reportHtml(v, a);
-  if(SPLIT) loadSplit(r); else loadLocked(out, r);
+  if(SPLIT) loadSplit(r, a.bike); else loadLocked(out, r, a.bike);
   pushRecent(r, name);
   if(!SPLIT){ try{ history.replaceState({}, '', '/check/' + encodeURIComponent(r)); }catch(e){} }
   try{ gaPage(); }catch(e){}
@@ -447,8 +458,8 @@ function render(v, reg){
 
 /* FREE-RESULT-LOCKED-PDF: straight under the free result, the buyer's own report, blurred on the
    server, with the hook stack and the pay box. While nothing is on sale the server sends a short note instead. */
-function loadLocked(out, reg){
-  fetch('/api/locked/' + encodeURIComponent(reg)).then(function(r){ return r.status === 200 ? r.text() : ''; }).then(function(html){
+function loadLocked(out, reg, bike){
+  fetch('/api/locked/' + encodeURIComponent(reg) + '?kind=' + (bike ? 'bike' : 'vehicle')).then(function(r){ return r.status === 200 ? r.text() : ''; }).then(function(html){
     /* While nothing is on sale, home and /history-check carry the note themselves: never say it twice. */
     var own = document.getElementById('unlock');
     if(!html || (own && !out.contains(own))) return;
@@ -463,8 +474,8 @@ function loadLocked(out, reg){
 }
 
 /* Split view (R, 18 Dec 2026): the paid report in plain view beside the MOT result, never blurred. */
-function loadSplit(reg){
-  fetch('/api/locked/' + encodeURIComponent(reg) + '?split=1').then(function(r){ return r.status === 200 ? r.text() : ''; }).then(function(html){
+function loadSplit(reg, bike){
+  fetch('/api/locked/' + encodeURIComponent(reg) + '?split=1&kind=' + (bike ? 'bike' : 'vehicle')).then(function(r){ return r.status === 200 ? r.text() : ''; }).then(function(html){
     var box = document.getElementById('sp-r'); if(box) box.innerHTML = html;
     if(location.hash === '#unlock'){ var u = document.getElementById('unlock'); if(u) u.scrollIntoView({ behavior:'smooth' }); }
   }).catch(function(){});
@@ -506,7 +517,7 @@ function cmpCol(v, reg){
   h += '<p class="meta">' + plate(r) + (v.firstUsedDate ? ' &nbsp;first used ' + fmt(v.firstUsedDate) : '') + '</p>';
   h += '<table>';
   h += '<tr><th>Latest mileage</th><td>' + (a.latest!=null ? cm(a.latest) + ' mi' : 'not recorded') + '</td></tr>';
-  h += '<tr><th>Miles per year</th><td>' + (a.apm!=null ? cm(a.apm) + ' (UK avg ' + cm(a.bench) + ')' : 'not enough data') + '</td></tr>';
+  h += '<tr><th>Miles per year</th><td>' + (a.apm!=null ? cm(a.apm) : 'not enough data') + '</td></tr>';
   h += '<tr><th>Pass rate</th><td>' + (a.passRate!=null ? a.passRate + '% of ' + a.total + ' tests' : 'no tests') + '</td></tr>';
   h += '<tr><th>Dangerous defects</th><td>' + a.dang + '</td></tr>';
   h += '<tr><th>Mileage rollback</th><td>' + (a.back.length ? 'Yes, ' + a.back.length : 'None found') + '</td></tr>';
@@ -673,9 +684,12 @@ consentInit();
   }
   var el = $('#reg'); if(!el) return;
   if(!el.value && location.pathname.indexOf('/check/') === 0){
-    el.value = cleanReg(decodeURIComponent(location.pathname.slice(7)));
+    var typed = ''; try{ typed = decodeURIComponent(location.pathname.slice(7)); }catch(e){}
+    el.value = cleanReg(typed);
   }
   if(!el.value && q.get('reg')) el.value = cleanReg(q.get('reg'));
+  /* The home page only fills the box from ?reg= (a link from another site): the visitor presses the button. */
+  if(location.pathname === '/') return;
   if(el.value.length > 1) run(el.value);
 })();
 })();
