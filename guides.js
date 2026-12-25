@@ -53,13 +53,17 @@ const CSS = [
 ".consent div{display:flex;gap:8px;flex:0 0 auto}",
 ".consent button{cursor:pointer;font:inherit;font-size:14px;font-weight:700;border-radius:10px;padding:9px 16px;border:0}",
 ".consent .yes{background:var(--brand);color:#fff}",
-".consent .no{background:transparent;color:var(--brand);border:1.5px solid var(--line)}"
+".consent .no{background:transparent;color:var(--brand);border:1.5px solid var(--line)}",
+/* R, 25 Dec 2026: everything in the middle, on phone and computer. */
+"body,th,td,.sort{text-align:center}",
+"ul,ol{padding-left:0;list-style-position:inside}li{margin:6px 0}",
+".consent,.consent div{justify-content:center}"
 ].join('');
 
 
 const AUTHOR = "Written by the Bike MOT Check UK team, who built the free MOT history checker on this site. We are not mechanics, so everything here is sourced from DVSA and GOV.UK rather than from opinion.";
 const DISCLAIM = "This guide is general information about the MOT test in England, Scotland and Wales. It is not legal advice and it is not a substitute for a qualified mechanic looking at your vehicle.";
-const NOTFOUND = '<!doctype html><html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Guide not found | Bike MOT Check UK</title><meta name="robots" content="noindex, follow"><style>body{font:16px/1.6 -apple-system,BlinkMacSystemFont,Segoe UI,Roboto,Helvetica,Arial,sans-serif;margin:0;padding:48px 20px;color:#14201b;background:#f7f9f8}.w{max-width:640px;margin:0 auto}a{color:#0a8f5b}</style></head><body><div class="w"><h1>Guide not found</h1><p>That guide does not exist. It may have been renamed or removed.</p><p><a href="/guides">See all MOT guides</a> or <a href="/">check a vehicle MOT history for free</a>.</p></div></body></html>';
+const NOTFOUND = '<!doctype html><html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Guide not found | Bike MOT Check UK</title><meta name="robots" content="noindex, follow"><style>body{font:16px/1.6 -apple-system,BlinkMacSystemFont,Segoe UI,Roboto,Helvetica,Arial,sans-serif;margin:0;padding:48px 20px;color:#14201b;background:#f7f9f8;text-align:center}.w{max-width:640px;margin:0 auto}a{color:#0a8f5b}</style></head><body><div class="w"><h1>Guide not found</h1><p>That guide does not exist. It may have been renamed or removed.</p><p><a href="/guides">See all MOT guides</a> or <a href="/">check a vehicle MOT history for free</a>.</p></div></body></html>';
 
 function ld(o){ return "<script type='application/ld+json'>" + JSON.stringify(o).replace(/</g, '\\u003c') + "<" + "/script>"; }
 function head(title, desc, canon, extra){

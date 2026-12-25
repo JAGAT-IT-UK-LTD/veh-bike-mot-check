@@ -1,5 +1,7 @@
 # BRIEF, Bike MOT Check UK (veh-bike-mot-check)
 
+25 Dec 2026, R's rule: everything stands in the middle on phone and computer (words, chips, cards, rows, buttons, table cells); only a big writing box stays left. New pages follow it (branch style/centre-2026-12-25).
+
 ## 25 Dec 2026, second pull request (branch fix/vehicle-geo-2026-12-25)
 - Live only after the merge. The guides container ships by itself on the merge (image.yml). The main container ships only when image-web is run by hand on main: until then /llms-full.txt, the open /refunds and /ulez#motorcycles are not there, and new guides link to them. Run image-web right after the merge.
 - Paid orders: three supplier tries per credit in all, only a real report uses the credit, one registration never uses more than three tries and never buys the same answer twice (a plate with no vehicle is asked once), one request at a time per order, one mail to the buyer. A full refund ends the order (no more lookups). A part refund leaves the credits and tells support: a person decides. A paid order that waits, and a paid Stripe session with no order, write one log line and send one mail to support@jagatitlimited.com with the order id only. New Checkout Sessions close after 60 minutes.

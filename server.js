@@ -17,7 +17,7 @@
     '/api/stripe/webhook': 1, '/llms.txt': 1, '/llms-full.txt': 1
   };
   var PREFIX = ['/check/', '/calendar/', '/guides', '/api/locked/', '/api/preview/', '/order/', '/preview/split'];
-  var PAGE = "<!doctype html><html lang=\"en-GB\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title>Page not found | Bike MOT Check UK</title><meta name=\"robots\" content=\"noindex, follow\"><style>body{font:16px/1.65 -apple-system,BlinkMacSystemFont,Segoe UI,Roboto,Helvetica,Arial,sans-serif;margin:0;padding:56px 20px;color:#14201b;background:#f7f9f8}.w{max-width:640px;margin:0 auto}h1{font-size:28px;margin:0 0 12px}ul{padding-left:20px}a{color:#0a8f5b}</style></head><body><div class=\"w\"><h1>Page not found</h1><p>That page does not exist on this site.</p><ul><li><a href=\"/\">Free MOT history check for any UK car, van, motorcycle or lorry</a></li><li><a href=\"/ulez\">ULEZ and clean air zone checker</a></li><li><a href=\"/compare\">Compare two vehicles</a></li><li><a href=\"/guides\">MOT guides</a></li></ul></div></body></html>";
+  var PAGE = "<!doctype html><html lang=\"en-GB\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title>Page not found | Bike MOT Check UK</title><meta name=\"robots\" content=\"noindex, follow\"><style>body{font:16px/1.65 -apple-system,BlinkMacSystemFont,Segoe UI,Roboto,Helvetica,Arial,sans-serif;margin:0;padding:56px 20px;color:#14201b;background:#f7f9f8;text-align:center}.w{max-width:640px;margin:0 auto}h1{font-size:28px;margin:0 0 12px}ul{padding-left:0;list-style-position:inside}a{color:#0a8f5b}</style></head><body><div class=\"w\"><h1>Page not found</h1><p>That page does not exist on this site.</p><ul><li><a href=\"/\">Free MOT history check for any UK car, van, motorcycle or lorry</a></li><li><a href=\"/ulez\">ULEZ and clean air zone checker</a></li><li><a href=\"/compare\">Compare two vehicles</a></li><li><a href=\"/guides\">MOT guides</a></li></ul></div></body></html>";
   var _orig = _h.createServer;
   _h.createServer = function(handler){
     var wrapped = function(req, res){
@@ -400,6 +400,21 @@ const CSS = [
 '.stat{border:1px solid #ccc}a{color:#000;text-decoration:none}}'
 ].join('');
 
+/* R, 25 Dec 2026: everything in the middle, on phone and computer. Stands after CSS and shop.CSS, so it wins.
+   Words inherit the centre from body; the rows below are the ones that start at the left by themselves. */
+const CENTRE = [
+'body,th,td,.lk{text-align:center}input,select{text-align:center}textarea{text-align:left}',
+'ul,ol{padding-left:0;list-style-position:inside}li{margin:6px 0}',
+'.vhead,.cd,.test .top,.actions{justify-content:center}',
+'.stats{display:flex;flex-wrap:wrap;justify-content:center}.stat{flex:0 1 170px}',
+'.flag,.hooks li{flex-direction:column;align-items:center;gap:6px}.dot{margin-top:4px}.hooks li{gap:4px}',
+'.consent,.consent div{justify-content:center}',
+'.sp-expand{float:none;display:block;margin:0 auto 10px}',
+'@media(max-width:640px){.brand,.nav{justify-content:center}.nav{gap:0 12px}}',
+'@media(max-width:400px){.nav{gap:0 9px}}',
+'@media(max-width:560px){.stat{flex:0 1 calc(50% - 4px)}}'
+].join('');
+
 const ICON_URI = 'data:image/svg+xml,' + encodeURIComponent(ICON_SVG);
 
 /* FAQ structured data must match what the visitor can actually read on that page,
@@ -489,7 +504,7 @@ function head(title, desc, canon, faqList){
   '<meta name="twitter:description" content="' + esc(desc) + '">',
   '<meta name="twitter:image" content="' + SITE + '/og.png">',
   jsonLd(faqList),
-  '<style>' + CSS + shop.CSS + '</style>',
+  '<style>' + CSS + shop.CSS + CENTRE + '</style>',
   '</head><body>',
   '<div class="mesh" aria-hidden="true"><i></i><i></i><i></i></div>',
   '<header class="site"><div class="wrap">',

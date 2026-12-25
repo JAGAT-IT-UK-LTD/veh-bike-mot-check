@@ -399,7 +399,7 @@ function reportHtml(v, a){
     var m = mi(t);
     h += '<div class="test"><div class="top"><span class="pill ' + (p?'p-pass':'p-fail') + '">' + (p?'PASS':'FAIL') + '</span>'
        + '<strong>' + fmt(t.completedDate) + '</strong>'
-       + '<span class="meta" style="margin-left:auto">' + (m!=null ? cm(m)+' miles' : 'no odometer reading') + '</span></div>';
+       + '<span class="meta">' + (m!=null ? cm(m)+' miles' : 'no odometer reading') + '</span></div>';
     if(t.expiryDate) h += '<p class="meta" style="margin:5px 0 0">Valid to ' + fmt(t.expiryDate) + '</p>';
     if(SPLIT && t.defects && t.defects.length){
       h += defectsGrouped(t.defects);
