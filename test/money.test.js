@@ -54,6 +54,36 @@ var ok = H.ok, store = H.store;
   var fixed = await H.ask('POST', '/order/' + e + '/run', 'reg=H220COU');
   ok('and the credit still buys the right plate', fixed.status === 303 && store.getOrder(e).used === 1, fixed.status);
 
+  H.print('\nThe same registration: the same answer is not asked for again, and one plate cannot use up a pack.');
+  async function daily(token, n){ for (var i = 0; i < n; i++) { store.open().prepare("UPDATE lookups SET created = '2026-01-01T00:00:00.000Z' WHERE token = ?").run(token); await H.get('/order/' + token); } }
+  var s1 = H.order('cs_live_s1', 'three', 'ZZ99ZZZ'); before = H.supplierCalls();
+  H.supplier = ['empty', 'empty', 'empty', 'empty', 'empty', 'empty', 'empty', 'empty', 'empty'];
+  await H.pay('cs_live_s1'); await daily(s1, 9);
+  ok('a plate with no vehicle is asked once, also when the page is opened on later days', H.supplierCalls() - before === 1, H.supplierCalls() - before);
+  var s2 = H.order('cs_live_s2', 'five', 'DR11DRP'); before = H.supplierCalls();
+  H.supplier = ['drop', 'drop', 'drop', 'drop', 'drop', 'drop', 'drop', 'drop', 'drop', 'drop', 'drop', 'drop', 'drop', 'drop', 'drop'];
+  await H.pay('cs_live_s2'); await daily(s2, 15);
+  ok('a plate that never answers gets three tries, not the tries of the whole pack', H.supplierCalls() - before === 3, H.supplierCalls() - before);
+  H.supplier = [];
+  var other = await H.ask('POST', '/order/' + s2 + '/run', 'reg=H220COU');
+  ok('and the other four credits still work', other.status === 303 && store.getOrder(s2).used === 1, other.status);
+  var s3 = H.order('cs_live_s3'), save = store.saveReport; before = H.supplierCalls();
+  store.saveReport = function(){ throw new Error('disk full'); };
+  await H.pay('cs_live_s3'); await daily(s3, 4);
+  store.saveReport = save;
+  ok('an answer that could not be stored is not bought again', H.supplierCalls() - before === 1, H.supplierCalls() - before);
+  await H.get('/order/' + s3); await H.wait(60);
+  ok('and support is told about that order', H.mails.some(function(m){ return m.to === 'support@jagatitlimited.com' && m.subject.indexOf(H.ref(s3)) !== -1; }));
+
+  H.print('\nAn answer the report cannot be drawn from does not stop the server.');
+  var loose = [], real = H.paid.historyLookup;
+  function caught(e){ loose.push(String(e && e.message)); }
+  process.on('unhandledRejection', caught);
+  H.paid.historyLookup = function(){ return Promise.resolve({ status: 'ok', result: { make: 'X', finance_data_items: [null] } }); };
+  var odd = H.order('cs_live_odd'); await H.pay('cs_live_odd'); await H.get('/order/' + odd); await H.wait(60);
+  H.paid.historyLookup = real; process.removeListener('unhandledRejection', caught);
+  ok('no error is left loose (one would end the process)', loose.length === 0, loose.join(' / '));
+
   H.print('\nSeven hits at once, one mail.');
   var f = H.order('cs_live_f'); H.mails.length = 0; before = H.supplierCalls();
   await Promise.all([0, 1, 2, 3, 4, 5, 6].map(function(n){ return n < 3 ? H.pay('cs_live_f', 0) : H.get('/order/' + f); }));
