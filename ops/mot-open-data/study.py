@@ -1,5 +1,5 @@
 # One year of MOT results joined to the reasons for failing. Department for Transport open data, Open Government Licence v3.0.
-# usage: study.py results.zip items.zip lookup.zip   output: study.json, totals only.
+# usage: study.py results.zip items.zip folder-with-detail.csv-and-group.csv   output: study.json, totals only.
 import sys, json, re, collections, subprocess, multiprocessing as mp, zipfile, os
 import numpy as np
 C=collections.Counter
@@ -94,7 +94,8 @@ def main():
     for n,i in gn.items(): GN[i]=n
     kinds=['BIKE','HOME','CAR','CAREL','VAN']; kd=np.array([kinds.index('CAREL' if n.startswith('CAR|') and n.endswith('|EL') else n.split('|')[0]) for n in GN],np.int32); GRP2=kd[GRP]
     print('failed tests',len(IDS),'groups',len(GN),file=sys.stderr)
-    z=zipfile.ZipFile(sys.argv[3]); R=[l.rstrip('\r').split('|') for l in z.read('item_detail.csv').decode('utf-8','replace').split('\n')[1:] if l.count('|')>=9]; G=[l.rstrip('\r').split('|') for l in z.read('item_group.csv').decode('utf-8','replace').split('\n')[1:] if l.count('|')>=4]
+    import csv
+    R=[r for r in csv.reader(open(sys.argv[3]+'/detail.csv',encoding='utf-8-sig',errors='replace')) if len(r)>=10 and r[0].isdigit()]; G=[r for r in csv.reader(open(sys.argv[3]+'/group.csv',encoding='utf-8-sig',errors='replace')) if len(r)>=5 and r[0].isdigit()]
     top=max(int(r[0]) for r in R)+1; CATM=np.zeros((top,8),np.int32); ITM=np.zeros((top,8),np.int32); nm={}; inm={}
     for x in G:
         nm[(int(x[1]),int(x[0]))]=x[4]
