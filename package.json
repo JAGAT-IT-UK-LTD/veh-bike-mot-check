@@ -3,15 +3,17 @@
   "private": true,
   "description": "bikemotcheckuk.cloud: free MOT history, paid full bike history report with a blurred real PDF before payment.",
   "main": "server.js",
-  "engines": { "node": ">=22.13" },
+  "engines": {
+    "node": ">=22.13"
+  },
   "scripts": {
     "start": "node server.js",
-    "test": "node test/history.test.js && node test/paid.test.js && node test/guard.test.js && node test/approval.test.js && node test/footer.test.js"
+    "test": "node test/history.test.js && node test/paid.test.js && node test/guard.test.js && node test/approval.test.js && node test/footer.test.js && node test/money.test.js && node test/mail.test.js && node test/faults.test.js && node test/doors.test.js && node test/articles.test.js"
   },
   "dependencies": {
-    "@napi-rs/canvas": "^0.1.80",
-    "nodemailer": "^6.10.1",
-    "pdfjs-dist": "^5.4.0",
+    "@napi-rs/canvas": "^1.2.1",
+    "nodemailer": "^10.6.11",
+    "pdfjs-dist": "^6.5.438",
     "pdfkit": "^0.17.2"
   }
 }

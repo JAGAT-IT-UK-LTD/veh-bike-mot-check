@@ -1,0 +1,25 @@
+{
+ "read": "2026-12-25",
+ "bikes": [
+  { "id": "london", "zone": "London ULEZ, all London boroughs", "pays": true, "charge": "£12.50 a day", "who": "Motorcycles and mopeds below Euro 3, in general registered before July 2007", "hours": "All day, every day except Christmas Day", "url": "https://tfl.gov.uk/modes/driving/ultra-low-emission-zone/motorcycles-mopeds-and-more" },
+  { "id": "oxford", "zone": "Oxford zero emission zone", "pays": true, "charge": "£2 a day", "who": "Every petrol motorcycle and moped, whatever its Euro standard. Electric ones pay nothing", "hours": "7am to 7pm, every day", "url": "https://www.oxfordshire.gov.uk/transport-and-travel/oxford-zero-emission-zone-zez/charges-oxfords-zez" },
+  { "id": "birmingham", "zone": "Birmingham Clean Air Zone", "pays": false, "charge": "No charge", "who": "Motorcycles and mopeds are left out", "url": "https://www.brumbreathes.co.uk/info/25/welcome-2/45/charges-operation-1/2" },
+  { "id": "bristol", "zone": "Bristol Clean Air Zone", "pays": false, "charge": "No charge", "who": "Motorcycles are not charged", "url": "https://www.bristol.gov.uk/residents/streets-travel/bristols-caz/charges-and-vehicle-checker" },
+  { "id": "bath", "zone": "Bath Clean Air Zone", "pays": false, "charge": "No charge", "who": "Cars and motorcycles are not charged", "url": "https://www.bathnes.gov.uk/get-exemption-or-discount-baths-clean-air-zone" },
+  { "id": "bradford", "zone": "Bradford Clean Air Zone", "pays": false, "charge": "No charge", "who": "Cars and motorcycles do not pay", "url": "https://www.bradford.gov.uk/clean-air-zone/what-help-is-available/exemptions/" },
+  { "id": "sheffield", "zone": "Sheffield Clean Air Zone", "pays": false, "charge": "No charge", "who": "Cars and motorcycles do not pay", "url": "https://www.sheffield.gov.uk/clean-air-zone-sheffield/charges-and-refunds/clean-air-zone-charges-and-how-pay" },
+  { "id": "tyneside", "zone": "Tyneside Clean Air Zone (Newcastle and Gateshead)", "pays": false, "charge": "No charge", "who": "Private cars and motorcycles are not charged", "url": "https://www.breathe-cleanair.com/faqs-vehicles" },
+  { "id": "portsmouth", "zone": "Portsmouth Clean Air Zone", "pays": false, "charge": "No charge", "who": "Private cars, motorcycles and vans are not charged", "url": "https://cleanerairportsmouth.co.uk/charges/" },
+  { "id": "scotland", "zone": "Glasgow, Edinburgh, Aberdeen and Dundee low emission zones", "pays": false, "charge": "No charge, no penalty", "who": "The rules do not apply to motorcycles and mopeds", "url": "https://www.mygov.scot/low-emission-zones/vehicles" }
+ ],
+ "cars": [
+  { "zone": "London ULEZ, all London boroughs", "charge": "£12.50 a day, every day except Christmas Day" },
+  { "zone": "Birmingham Clean Air Zone", "charge": "£8 a day" },
+  { "zone": "Bristol Clean Air Zone", "charge": "£9 a day" },
+  { "zone": "Oxford zero emission zone, 7am to 7pm", "charge": "£2 to £10 a day, by emissions" },
+  { "zone": "Bath, Sheffield, Bradford, Portsmouth, Tyneside", "charge": "No charge for private cars" },
+  { "zone": "Glasgow, Edinburgh, Aberdeen, Dundee", "charge": "You cannot pay. Cars below the standard are not allowed in, and the penalty starts at £60" }
+ ],
+ "official": "https://www.gov.uk/guidance/driving-in-a-clean-air-zone",
+ "tfl": "https://tfl.gov.uk/modes/driving/check-your-vehicle/"
+}

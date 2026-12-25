@@ -14,6 +14,8 @@ on:
     paths:
       - server.js
       - client.js
+      - guides.js
+      - guides-data.json
       - assets.b64
       - package.json
       - package-lock.json

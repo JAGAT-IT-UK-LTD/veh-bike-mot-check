@@ -35,9 +35,11 @@ async function draw(report, opts){
   var sharp = [];
   var pdf = await renderReportPdf(report, { orderId: opts.orderId, buyerEmail: opts.buyerEmail, sharp: sharp });
   var L = await load();
-  var doc = await L.pdfjs.getDocument({ data: new Uint8Array(pdf), disableFontFace: true, isEvalSupported: false, verbosity: 0 }).promise;
+  /* pdfjs 6: the loading task is what gets destroyed, the document itself has no destroy() any more */
+  var task = L.pdfjs.getDocument({ data: new Uint8Array(pdf), disableFontFace: true, verbosity: 0 });
   var out = [];
   try {
+    var doc = await task.promise;
     var n = Math.min(opts.count, doc.numPages);
     for (var i = 1; i <= n; i++) {
       var page = await doc.getPage(i);
@@ -64,7 +66,7 @@ async function draw(report, opts){
     }
     return { pages: out, total: doc.numPages };
   } finally {
-    await doc.destroy();
+    await task.destroy();
   }
 }
 

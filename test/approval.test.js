@@ -112,7 +112,7 @@ var SOURCE = /Experian|One Auto/i;
 
   print('\nEvery page while the sale is off.');
   var urls = await sitemap();
-  ok('/refunds redirects now, so it is not in the sitemap', urls.indexOf('/refunds') === -1 && (await ask('GET', '/refunds')).status === 302);
+  ok('/refunds stays open for anybody who paid earlier, and is in the sitemap', urls.indexOf('/refunds') > -1 && (await ask('GET', '/refunds')).status === 200);
   var pages = urls.concat(['/check/H220COU', '/preview/split/H220COU', '/api/locked/H220COU', '/api/locked/H220COU?split=1', '/llms.txt', '/app.js']);
   for (var i = 0; i < pages.length; i++) {
     var pg = await ask('GET', pages[i]);

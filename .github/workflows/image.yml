@@ -18,6 +18,11 @@ on:
     paths:
       - guides.js
       - guides-data.json
+      - lib/guides.js
+      - lib/articles.js
+      - lib/doors.js
+      - lib/facts.js
+      - lib/facts/**
       - Dockerfile.guides
       - nginx.guides.conf
       - docker-compose.vps.yml

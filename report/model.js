@@ -74,15 +74,15 @@ function analyseMot(v){
 var DVSA_SRC = { name: 'Official UK MOT records', checkedOn: '' };
 var HIST_SRC = { name: 'Licensed vehicle history data. Data provided by Experian.', checkedOn: '' };
 
-function motSections(a, v, day){
+function motSections(a, v, day, word){
   var src = { name: DVSA_SRC.name, checkedOn: day };
   var out = [];
   out.push(a.expiry
     ? { id: 'mot', title: 'MOT status', status: a.expired ? 'ACT' : 'CLEAR',
         headline: a.expired ? 'MOT expired on ' + ymd(a.expiry) + '.' : 'MOT valid until ' + ymd(a.expiry) + '.',
-        lines: [a.expired ? 'It may only be ridden to a booked MOT test. Ask the seller why it lapsed.' : 'Check the date on the seller\'s certificate matches.'], source: src }
+        lines: [a.expired ? 'It may only be ' + (word === 'bike' ? 'ridden' : 'driven') + ' to a booked MOT test. Ask the seller why it lapsed.' : 'Check the date on the seller\'s certificate matches.'], source: src }
     : { id: 'mot', title: 'MOT status', status: 'INFO', headline: 'No MOT test on record.',
-        lines: ['A bike needs its first MOT three years after first registration. Newer bikes, imports and Northern Ireland bikes have no record here.'], source: src });
+        lines: ['The first MOT is due three years after first registration. Newer ' + word + 's, imports and ' + word + 's from Northern Ireland have no record here.'], source: src });
   out.push({ id: 'tests', title: 'MOT test record', status: a.recentDangerous ? 'ACT' : (a.fails > a.passes ? 'CHECK' : (a.total ? 'CLEAR' : 'INFO')),
     headline: a.total ? plural(a.total, 'test') + ': ' + a.passes + ' passed, ' + a.fails + ' failed' + (a.dangerous ? ', ' + plural(a.dangerous, 'dangerous defect') : '') + '.' : 'No tests recorded.',
     lines: a.tests.slice().reverse().map(function(t){
@@ -99,25 +99,25 @@ function motSections(a, v, day){
     lines: a.repeats ? ['A fault noted twice is a job nobody has done. Price it into your offer.'] : [], source: src });
   var rc = a.recall.toLowerCase();
   out.push({ id: 'recall', title: 'Outstanding recall flag', status: rc === 'yes' ? 'CHECK' : (rc === 'no' ? 'CLEAR' : 'INFO'),
-    headline: rc === 'yes' ? 'An outstanding safety recall is flagged.' : (rc === 'no' ? 'No outstanding recall flagged.' : 'The maker has not supplied recall data for this bike.'),
-    lines: rc === 'yes' ? ['Recall work is free at a franchised dealer, whatever the age of the bike.'] : [], source: src });
+    headline: rc === 'yes' ? 'An outstanding safety recall is flagged.' : (rc === 'no' ? 'No outstanding recall flagged.' : 'The maker has not supplied recall data for this ' + word + '.'),
+    lines: rc === 'yes' ? ['Recall work is free at a franchised dealer, whatever the age of the ' + word + '.'] : [], source: src });
   return out;
 }
 
 /* ---- The history half, from the paid lookup (AutoCheck shape, snake_case). ---- */
-function paidSections(r, day){
+function paidSections(r, day, word){
   var src = { name: HIST_SRC.name, checkedOn: day };
   function sec(id, status, headline, lines){ var p = PAID.filter(function(x){ return x.id === id; })[0]; return { id: id, title: p.title, status: status, headline: headline, lines: lines || [], source: src, paid: true }; }
   var out = [];
   var fin = r.finance_data_items || [];
   out.push(fin.length ? sec('finance', 'ACT', plural(fin.length, 'finance agreement') + ' recorded.', fin.map(function(f){
     return [f.agreement_type, f.finance_company].filter(Boolean).join(' with ') + (f.agreement_date ? ', started ' + ymd(f.agreement_date) : '') + (f.agreement_term_months ? ' over ' + f.agreement_term_months + ' months' : '') + (f.contact_number ? '. Lender contact ' + f.contact_number : '');
-  }).concat(['The lender may still own this bike. Do not pay until the seller shows, in writing from the lender, that it is settled.']))
+  }).concat(['The lender may still own this ' + word + '. Do not pay until the seller shows, in writing from the lender, that it is settled.']))
     : sec('finance', 'CLEAR', 'No outstanding finance recorded.'));
   var cond = r.condition_data_items || [];
   out.push(cond.length ? sec('writeoff', 'ACT', 'Recorded as an insurance write-off.', cond.map(function(c){
     return 'Category ' + (c.loss_type || 'not given') + (c.date_of_loss ? ', loss dated ' + ymd(c.date_of_loss) : '') + (c.insurer_name ? ', insurer ' + c.insurer_name : '');
-  }).concat(['Category S and N bikes can be repaired and sold, but are worth less and the repair quality is the whole question.']))
+  }).concat(['Category S and N ' + word + 's can be repaired and sold, but are worth less and the repair quality is the whole question.']))
     : sec('writeoff', 'CLEAR', 'No insurance write-off recorded.'));
   var st = r.stolen_vehicle_data_items || [];
   out.push(st.length ? sec('stolen', 'ACT', 'Recorded as stolen.', st.map(function(s){ return (s.date_reported ? 'Reported ' + ymd(s.date_reported) : 'Theft marker recorded') + (s.police_force ? ', ' + s.police_force : '') + '. Do not buy. Contact the police.'; }))
@@ -175,8 +175,9 @@ function buildReport(o){
   var day = ymd(gen);
   var a = analyseMot(o.dvsa || {});
   var r = o.supplier || null;
-  var mot = motSections(a, o.dvsa || {}, day);
-  var hist = r ? paidSections(r, day) : lockedSections();
+  var word = require('../lib/kind').noun(o.dvsa); /* 'bike' only for a motorcycle */
+  var mot = motSections(a, o.dvsa || {}, day, word);
+  var hist = r ? paidSections(r, day, word) : lockedSections();
   var sections = hist.concat(mot);
   var acts = sections.filter(function(s){ return s.status === 'ACT'; }).length;
   var checks = sections.filter(function(s){ return s.status === 'CHECK'; }).length;
@@ -184,12 +185,12 @@ function buildReport(o){
   if (r) {
     verdict = acts ? { level: 'high', headline: plural(acts, 'thing') + ' to deal with before you buy.', detail: 'Read the items marked Act. Each is a question for the seller, and some are reasons to walk away.' }
       : checks ? { level: 'medium', headline: 'Nothing serious recorded, ' + plural(checks, 'item') + ' to ask about.', detail: 'No finance, write-off, theft or scrap marker. Read the items marked Check.' }
-      : { level: 'low', headline: 'Nothing recorded against this bike.', detail: 'No finance, write-off, theft or scrap marker was found on the records at the time of this report.' };
+      : { level: 'low', headline: 'Nothing recorded against this ' + word + '.', detail: 'No finance, write-off, theft or scrap marker was found on the records at the time of this report.' };
   } else {
     /* The free quick read, hedged on purpose: the free view is a partial read (FREE-RESULT-LOCKED-PDF). */
     var risky = a.drops.length || a.expired || a.recentDangerous || (a.total >= 3 && a.fails > a.passes);
-    verdict = risky ? { level: 'medium', headline: 'Our quick read: this bike may be on the risky side. We are not certain.', detail: 'The MOT record shows something to ask about. The history checks below are not run yet.' }
-      : { level: 'low', headline: 'Our quick read: this bike looks likely to be OK. We are not certain.', detail: 'The MOT record looks consistent. The history checks below are not run yet.' };
+    verdict = risky ? { level: 'medium', headline: 'Our quick read: this ' + word + ' may be on the risky side. We are not certain.', detail: 'The MOT record shows something to ask about. The history checks below are not run yet.' }
+      : { level: 'low', headline: 'Our quick read: this ' + word + ' looks likely to be OK. We are not certain.', detail: 'The MOT record looks consistent. The history checks below are not run yet.' };
   }
   return {
     reg: o.reg, generatedAt: gen, day: day, paid: !!r,
@@ -204,7 +205,7 @@ function buildReport(o){
     limits: [
       'This report shows what the records held at the moment it was made. Records can be incomplete or late.',
       'It is not an inspection. Nothing here tells you the condition of the engine, frame, brakes or suspension.',
-      'Compare the registration, frame number and colour with the bike and the seller\'s V5C logbook.',
+      'Compare the registration, frame number and colour with the ' + word + ' and the seller\'s V5C logbook.',
       'Northern Ireland MOT tests are not in the MOT records used here.'
     ]
   };

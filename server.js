@@ -14,7 +14,7 @@
     '/scorecard': 1, '/trade': 1, '/reminders': 1, '/recalls': 1, '/history-check': 1,
     '/privacy': 1, '/data-sources': 1, '/api/checkout': 1, '/report': 1, '/terms': 1, '/refunds': 1,
     '/check': 1, '/calendar': 1, '/motorbike-mot-check': 1, '/motorcycle-mot-history': 1,
-    '/api/stripe/webhook': 1, '/llms.txt': 1
+    '/api/stripe/webhook': 1, '/llms.txt': 1, '/llms-full.txt': 1
   };
   var PREFIX = ['/check/', '/calendar/', '/guides', '/api/locked/', '/api/preview/', '/order/', '/preview/split'];
   var PAGE = "<!doctype html><html lang=\"en-GB\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title>Page not found | Bike MOT Check UK</title><meta name=\"robots\" content=\"noindex, follow\"><style>body{font:16px/1.65 -apple-system,BlinkMacSystemFont,Segoe UI,Roboto,Helvetica,Arial,sans-serif;margin:0;padding:56px 20px;color:#14201b;background:#f7f9f8}.w{max-width:640px;margin:0 auto}h1{font-size:28px;margin:0 0 12px}ul{padding-left:20px}a{color:#0a8f5b}</style></head><body><div class=\"w\"><h1>Page not found</h1><p>That page does not exist on this site.</p><ul><li><a href=\"/\">Free MOT history check for any UK car, van, motorcycle or lorry</a></li><li><a href=\"/ulez\">ULEZ and clean air zone checker</a></li><li><a href=\"/compare\">Compare two vehicles</a></li><li><a href=\"/guides\">MOT guides</a></li></ul></div></body></html>";
@@ -80,10 +80,14 @@ const STRIPE_TEST_MODE = /^(sk|rk)_test_/.test(STRIPE_KEY);
 /* The shop (lib/shop.js) decides if the pay box shows: Stripe key, supplier key, no supplier refusal latched, and Experian's
    approval of this site (lib/paid.js). While payOn() is false no page offers, prices or promises the paid report. */
 const shop = require('./lib/shop');
+const doors = require('./lib/doors');
+const facts = require('./lib/facts');
 function payOn(){ return shop.payOn(); }
 const PRICE_SINGLE_PENCE = 399;
 
 function esc(s){ return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+/* A plate from the address. A broken escape (/check/%) is no plate; before, it ended the process. */
+function plateFrom(part){ try { return cleanReg(decodeURIComponent(part)); } catch(e) { return ''; } }
 function cleanReg(s){ return String(s==null?'':s).toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,12); }
 
 var tokenValue = null, tokenExpiry = 0, tokenPending = null;
@@ -286,11 +290,11 @@ const CSS = [
 '.brand svg{width:30px;height:30px;border-radius:9px;display:block}',
 '.nav{display:flex;gap:18px;align-items:center;font-size:14.5px}',
 '.nav a{color:var(--mut);text-decoration:none;font-weight:600}.nav a:hover{color:var(--ink)}',
-/* Phones: five links did not fit beside the brand, so the whole page was 459px wide at 375 and scrolled sideways
-   (found 21 Nov 2026). The brand stays on one line and the links scroll inside the nav instead of widening the page. */
-'@media(max-width:560px){header.site .wrap{gap:12px;padding:10px 14px}.brand{flex:0 0 auto;white-space:nowrap}',
-'.nav{min-width:0;gap:14px;font-size:13.5px;overflow-x:auto;white-space:nowrap;scrollbar-width:none;-webkit-overflow-scrolling:touch}',
-'.nav::-webkit-scrollbar{display:none}.nav a{flex:0 0 auto}}',
+/* Phones: five links do not fit beside the brand. They stand on their own line under it and wrap, so each one can be read
+   and pressed. Until 25 Dec 2026 the line scrolled sideways and the last words were cut. */
+'@media(max-width:640px){header.site .wrap{flex-wrap:wrap;gap:2px 12px;padding:8px 14px 6px}.brand{flex:1 0 100%}',
+'.nav{flex:1 0 100%;flex-wrap:wrap;justify-content:space-between;gap:0 8px;font-size:13.5px}.nav a{padding:6px 0;white-space:nowrap;letter-spacing:-.01em}}',
+'@media(max-width:400px){.nav{font-size:12.8px}}',
 '.hero{padding:56px 0 12px;text-align:center}',
 'h1{font-size:clamp(30px,5.4vw,52px);line-height:1.06;letter-spacing:-.035em;margin:0 0 14px;font-weight:800}',
 '.grad{background:linear-gradient(100deg,var(--i1),var(--i2) 45%,var(--i3));-webkit-background-clip:text;background-clip:text;color:transparent}',
@@ -370,7 +374,7 @@ const CSS = [
 'table{width:100%;border-collapse:collapse;font-size:15px;margin:14px 0}',
 'th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}',
 'th{font-size:12.5px;text-transform:uppercase;letter-spacing:.05em;color:var(--mut)}',
-'.chart{margin:12px 0}',
+'.chart{margin:12px 0}.scroll{overflow-x:auto}.src{color:var(--mut);font-size:14px}',
 '.chart path.ln{stroke-dasharray:1200;stroke-dashoffset:1200;animation:draw 1.4s cubic-bezier(.4,0,.2,1) forwards}',
 '@keyframes draw{to{stroke-dashoffset:0}}',
 '.cmp{display:grid;grid-template-columns:1fr 1fr;gap:14px}',
@@ -412,10 +416,12 @@ const MOT_FAQ = [
 /* `off` is the answer while the paid report is not on sale. */
 function homeFaq(){ return payOn() ? MOT_FAQ : MOT_FAQ.map(function(f){ return { q:f.q, a:f.off || f.a }; }); }
 const ULEZ_FAQ = [
-  { q:'Is my petrol car ULEZ compliant?', a:'Almost certainly yes if it was first registered from 2006 onwards, and quite possibly yes if it is from 2003 to 2005, because many manufacturers met Euro 4 early. Check the registration to be sure.' },
-  { q:'Why is my diesel not compliant when it is only ten years old?', a:'Because diesels are held to Euro 6 rather than Euro 4, and Euro 6 only became compulsory for new cars in September 2015. A 2014 diesel is usually Euro 5 and does pay.' },
+  { q:'Is my motorbike ULEZ compliant?', a:'Very likely yes if it was first registered from July 2007, when Euro 3 came in for motorcycles. An older one below Euro 3 pays £12.50 a day in London. Check the plate with TfL to be sure.' },
+  { q:'Do motorcycles pay in a clean air zone outside London?', a:'Only in Oxford, where a petrol motorcycle or moped pays £2 a day between 7am and 7pm. Birmingham, Bristol, Bath, Bradford, Sheffield, Tyneside and Portsmouth do not charge motorcycles, and the Scottish low emission zones do not apply to them.' },
+  { q:'Is my petrol car ULEZ compliant?', a:'Very likely yes if it was first registered from 2006 onwards, and quite possibly yes if it is from 2003 to 2005, because many manufacturers met Euro 4 early. Check the registration to be sure.' },
+  { q:'Why is my diesel not compliant when it is only a little over ten years old?', a:'Because diesels are held to Euro 6 rather than Euro 4, and Euro 6 only became compulsory for new cars in September 2015. A 2014 diesel is usually Euro 5 and does pay.' },
   { q:'Does the ULEZ charge apply at weekends?', a:'Yes. It runs 24 hours a day, every day except Christmas Day.' },
-  { q:'Are electric cars exempt?', a:'Yes. Fully electric and hydrogen vehicles produce no tailpipe emissions and are not charged anywhere.' },
+  { q:'Are electric vehicles exempt?', a:'Yes. Fully electric vehicles have no tailpipe emissions and pay nothing in any of these zones.' },
   { q:'Is this the official checker?', a:'No. The DVSA MOT dataset does not publish the Euro standard, so we estimate it from fuel type and first registration date. For the definitive answer use the free official checker at TfL.' }
 ];
 function jsonLd(faqList){
@@ -524,18 +530,22 @@ function searchBlock(prefill){
 
 function ulezPage(){
   return [
-  head('ULEZ Check: Is My Car ULEZ Compliant? Free Registration Check',
-       'Free ULEZ and Clean Air Zone check for any UK registration. See if a vehicle is likely to pay the London ULEZ charge, plus Birmingham, Bristol and Scotland.',
+  head('ULEZ Check: Is My Motorbike or Car ULEZ Compliant?',
+       'Free ULEZ check by registration for motorbikes, cars and vans. See which UK zones charge a motorcycle, which charge a car, how much, and the Euro standard.',
        SITE + '/ulez', ULEZ_FAQ),
   '<main class="wrap">',
   '<section class="hero">',
-  '<h1>Is my car <span class="grad">ULEZ compliant?</span></h1>',
-  '<p class="sub">Enter a registration and we will estimate its emissions zone status from the official DVSA record, alongside its full MOT history. Free, no sign up.</p>',
+  '<h1>Is my motorbike or car <span class="grad">ULEZ compliant?</span></h1>',
+  '<p class="sub">A motorbike first registered from July 2007 is very likely to be fine in London. An older one below Euro 3 pays £12.50 a day. Enter a registration and we estimate its status from the official DVSA record. Free, no sign up.</p>',
   searchBlock(''),
   '<div class="trust"><span>London ULEZ</span><span>Birmingham and Bristol CAZ</span><span>Scottish LEZ</span><span>No sign up</span></div>',
   '</section>',
   '<div id="out"></div>',
   '<section>',
+  '<h2 id="motorcycles">Motorcycles and mopeds, zone by zone</h2>',
+  '<p>Two UK zones charge a motorcycle: London, if it is below Euro 3, and Oxford, if it burns petrol. The others we could read leave motorcycles out.</p>',
+  '<div class="scroll">' + facts.bikeZoneTable() + '</div>',
+  '<p class="meta">Two more things about London. Motorcycles do not pay the Congestion Charge, but they do pay the Blackwall and Silvertown tunnel charge. A motorcycle built before 1 January 1973, or over 40 years old and in the historic tax class, does not pay the ULEZ charge.</p>',
   '<h2>What decides whether you pay</h2>',
   '<p>Emissions zones do not care how old your car looks or what it costs. They care about one thing: the <strong>Euro emissions standard</strong> it was built to.</p>',
   '<table><thead><tr><th>Vehicle</th><th>Standard needed</th><th>Roughly means first registered</th></tr></thead><tbody>',
@@ -547,32 +557,19 @@ function ulezPage(){
   '<tr><td>Historic vehicle</td><td>Exempt</td><td>Built over 40 years ago, and in the historic tax class</td></tr>',
   '</tbody></table>',
   '<p class="meta">Registration date is a guide, not a guarantee. Some vehicles met the standard before it became compulsory, and a few later ones did not. That is why we call our result an estimate and point you at the official checker.</p>',
-  '<h2>What it costs if you are not compliant</h2>',
-  '<table><thead><tr><th>Zone</th><th>Daily charge for a non compliant car</th></tr></thead><tbody>',
-  '<tr><td><strong>London ULEZ</strong>, all 32 boroughs and the City</td><td><strong>&pound;12.50</strong>, 24 hours a day, every day of the year</td></tr>',
-  '<tr><td>Birmingham Clean Air Zone, inside the A4540 ring road</td><td>&pound;8</td></tr>',
-  '<tr><td>Bristol Clean Air Zone, central area</td><td>&pound;9</td></tr>',
-  '<tr><td>Bath, Sheffield, Bradford, Portsmouth, Tyneside</td><td>No charge for private cars, commercial vehicles only</td></tr>',
-  '<tr><td>Glasgow, Edinburgh, Aberdeen, Dundee</td><td>There is no charge to pay. Non compliant vehicles are simply banned, and the penalty starts at &pound;60</td></tr>',
-  '</tbody></table>',
+  '<h2>What a car pays if it is not compliant</h2>',
+  '<table><thead><tr><th>Zone</th><th>Daily charge for a car below the standard</th></tr></thead><tbody>' + facts.zones.cars.map(function(z){ return '<tr><td><strong>' + z.zone + '</strong></td><td>' + z.charge + '</td></tr>'; }).join('') + '</tbody></table>',
   '<p>The London number is the one that hurts. <strong>Driving in five days a week at &pound;12.50 a day is about &pound;3,000 a year</strong>, which is more than many people pay to insure the car. If you are buying and the vehicle is not compliant, that is a real cost and a real negotiating point.</p>',
   '<h2>Scotland works completely differently</h2>',
   '<p>England charges you. Scotland does not. In Glasgow, Edinburgh, Aberdeen and Dundee you cannot pay a daily fee to enter, because non compliant vehicles are not allowed in at all. Drive in and a camera issues a penalty starting at &pound;60. If you are buying a car to use in a Scottish city, compliance is not a cost question, it is a can-you-use-it-at-all question.</p>',
   '<h2>Frequently asked</h2>',
-  '<h3>Is my petrol car ULEZ compliant?</h3>',
-  '<p>Almost certainly yes if it was first registered from 2006 onwards, and quite possibly yes if it is from 2003 to 2005, because many manufacturers met Euro 4 early. Check the registration to be sure.</p>',
-  '<h3>Why is my diesel not compliant when it is only ten years old?</h3>',
-  '<p>Because diesels are held to Euro 6 rather than Euro 4, and Euro 6 only became compulsory for new cars in September 2015. A 2014 diesel is usually Euro 5 and does pay.</p>',
-  '<h3>Does the ULEZ charge apply at weekends?</h3>',
-  '<p>Yes. It runs 24 hours a day, every day except Christmas Day.</p>',
-  '<h3>Are electric cars exempt?</h3>',
-  '<p>Yes. Fully electric and hydrogen vehicles produce no tailpipe emissions and are not charged anywhere.</p>',
-  '<h3>Is this the official checker?</h3>',
-  '<p>No, and we say so plainly. The DVSA MOT dataset we read does not publish the Euro standard, so we estimate it from fuel type and first registration date. For the definitive answer use the free official checker at <a href="https://tfl.gov.uk/modes/driving/check-your-vehicle/" rel="noopener" target="_blank">TfL</a>. Our value is that you get the emissions estimate together with the full MOT and mileage history in one search.</p>',
+  ULEZ_FAQ.map(function(f){ return '<h3>' + esc(f.q) + '</h3><p>' + esc(f.a) + '</p>'; }).join(''),
+  '<p><a href="' + facts.zones.tfl + '" rel="noopener" target="_blank">TfL&rsquo;s official checker</a> &middot; <a href="' + facts.zones.official + '" rel="noopener" target="_blank">GOV.UK on clean air zones</a></p>',
   '</section>',
   '<section class="card glass">',
   '<h2 style="margin-top:0">Related guides</h2>',
   '<ul>',
+  '<li><a href="/guides/clean-air-zones-uk">Every UK clean air zone and who pays</a></li>',
   '<li><a href="/guides/mot-statistics-uk">UK MOT statistics 2026</a></li>',
   '<li><a href="/guides/what-fails-an-mot-uk">What actually fails an MOT</a></li>',
   '<li><a href="/guides/spot-a-clocked-car-uk">How to spot a clocked car</a></li>',
@@ -583,14 +580,15 @@ function ulezPage(){
   '<script src="/app.js" defer></' + 'script>'
   ].join('');
 }
-function homePage(prefill){
+/* prefill: the page of one plate (/check/REG). fill: only the box is filled, for the home page with ?reg=. */
+function homePage(prefill, fill){
   /* The page is one job: type a registration, get the record. Everything that is not that
      was pushed below the fold or off the page entirely. The long explanations now live in
      the guides, where somebody searching for them will actually land. */
   return [
   head(prefill ? (prefill + ' MOT history, mileage and failures | Bike MOT Check UK')
                : 'Bike MOT Check Free: Motorbike MOT History Check UK',
-       'Free bike MOT check for any UK motorbike: type the registration and see every MOT test, mileage reading, failure and advisory since 2005. Cars and vans too. No sign up.',
+       'Free bike MOT check: type the registration and see every MOT test, mileage reading, failure and advisory since 2005. Cars and vans too. No sign up.',
        prefill ? (SITE + '/check/' + encodeURIComponent(prefill)) : (SITE + '/'), homeFaq())
     .replace('<script type="application/ld+json">', function(m){ return (payOn() ? reportProductScript() : '') + m; }),
   '<main class="wrap">',
@@ -599,7 +597,7 @@ function homePage(prefill){
   /* SALES-HOOKS place 1: one hook line under the title, as a highlighted pill. Price shown on the home page since 18 Dec 2026 (R). */
   (payOn() ? '<p class="homehook">A clean MOT does not show finance or a write-off.</p>' : ''),
   '<p class="sub">For anyone buying a used motorbike: every MOT test, mileage reading and advisory since 2005, from the plate.</p>',
-  searchBlock(prefill),
+  searchBlock(prefill || fill),
   '<p class="meta" style="margin-top:14px">Checking a bike? <a href="/motorbike-mot-check">Motorbike MOT check</a> &middot; <a href="/motorcycle-mot-history">Motorcycle MOT history</a></p>',
   '<div class="trust"><span>Official DVSA data</span><span>No sign up</span><span>Free</span></div>',
   (payOn() ? '<p class="homeprice">MOT history free. Full bike history report (finance, write-off, stolen) <strong>' + shop.gbp(shop.PLANS.single.pence) + '</strong>. <a href="/history-check">See what it checks</a></p>' : ''),
@@ -608,7 +606,7 @@ function homePage(prefill){
   '<section class="card glass"' + (payOn() || prefill ? '' : ' id="unlock"') + '>',
   '<h2 style="margin:0 0 6px;font-size:19px">Finance, write-off and ' + (payOn() ? 'stolen checks' : 'theft') + '</h2>',
   '<p class="meta" style="margin:0 0 12px">' + (payOn() ? 'The MOT record is free forever. Outstanding finance, insurance write-offs, theft and scrap markers, plate and keeper changes are not in it. The full bike history report checks all ten, live, for the registration you enter.' : shop.BEFORE_YOU_PAY) + '</p>',
-  '<a class="btn" style="text-decoration:none;display:inline-block" href="/history-check">' + (payOn() ? 'Get the full bike history report, ' + shop.gbp(shop.PLANS.single.pence) : 'What to check before you buy') + '</a>',
+  '<a class="btn" style="text-decoration:none;display:inline-flex;align-items:center" href="/history-check">' + (payOn() ? 'Get the full bike history report, ' + shop.gbp(shop.PLANS.single.pence) : 'What to check before you buy') + '</a>',
   (payOn() ? '<p class="meta" style="margin:10px 0 0">' + shop.gbp(shop.PLANS.single.pence) + ' for one bike. Comparing bikes: ' + shop.PLANS.three.name + ' ' + shop.gbp(shop.PLANS.three.pence) + ', ' + shop.PLANS.five.name + ' ' + shop.gbp(shop.PLANS.five.pence) + '. One payment, no subscription.</p>' : ''),
   '</section>',
   '<section>',
@@ -644,12 +642,12 @@ function homePage(prefill){
 function comparePage(){
   return [
   head('Compare Two Vehicles Side by Side | Bike MOT Check UK',
-       'Put two UK registrations side by side and compare MOT pass rate, average annual mileage, dangerous defects and recurring faults before you choose which one to buy.',
+       'Put two UK registrations side by side: MOT pass rate, yearly mileage, dangerous defects and repeat faults, before you choose which one to buy.',
        SITE + '/compare', null),
   '<main class="wrap">',
   '<section class="hero" style="padding-top:44px">',
   '<h1>Compare <span class="grad">two vehicles</span></h1>',
-  '<p class="sub">Deciding between two cars? Put both registrations in and see the mileage, pass rate, dangerous defects and recurring faults next to each other.</p>',
+  '<p class="sub">Deciding between two bikes or two cars? Put both registrations in and see the mileage, pass rate, dangerous defects and recurring faults next to each other.</p>',
   '<form class="search" id="cf" autocomplete="off" style="flex-direction:column;align-items:center">',
   '<div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center;width:100%">',
   '<label class="plate" for="ra" style="flex:1 1 240px"><span class="gb"><b>&#9733;</b>GB</span>',
@@ -663,8 +661,8 @@ function comparePage(){
   '<div id="cout"></div>',
   '<section>',
   '<h2>What to compare, and what to ignore</h2>',
-  '<p>Two cars of the same age and price can have very different histories. The things that genuinely separate them are the mileage trail, how often they failed, and whether the same fault keeps reappearing.</p>',
-  '<p><strong>Pass rate</strong> against the national 78.3% tells you how the vehicle has been maintained. <strong>Average annual mileage</strong> tells you what kind of life it has had. <strong>Dangerous defects</strong> tell you whether it has been run until something broke. <strong>Recurring themes</strong> tell you about the owner.</p>',
+  '<p>Two bikes or cars of the same age and price can have very different histories. The things that genuinely separate them are the mileage trail, how often they failed, and whether the same fault keeps reappearing.</p>',
+  '<p><strong>Pass rate</strong> says a lot about how the vehicle has been maintained. As a yardstick, ' + facts.official.dvsa.bikes.firstFail.toFixed(2) + '% of motorcycles and ' + facts.official.dvsa.cars.firstFail + '% of cars and light vans failed at the first attempt (DVSA, ' + facts.official.dvsa.year + '). <strong>Average annual mileage</strong> tells you what kind of life it has had. <strong>Dangerous defects</strong> tell you whether it has been run until something broke. <strong>Recurring themes</strong> tell you about the owner.</p>',
   '<p>What to ignore: a single advisory, a one off failure on a bulb, and the total mileage on its own without the shape of how it accumulated.</p>',
   '<p>New to reading these? Start with <a href="/guides/mot-defect-categories-uk">what the defect categories mean</a>.</p>',
   '</section>',
@@ -731,7 +729,7 @@ function termsPage(){
   '<h2>What you are buying</h2>',
   '<p>A digital report for the registration you enter, compiled at the moment you unlock it from licensed vehicle history data (outstanding finance, insurance write-off, stolen, scrapped and high-risk markers, import and export, plate, keeper and colour changes, logbook issue dates) together with the public DVSA MOT record. A pack of 3 or 5 reports gives you that many checks, each used on any registration you choose from your order link. Unused checks stay on the order.</p>',
   '<h2 id="data-sources">Where the report data comes from</h2>',
-  '<p>MOT history, mileage and recall flag: the DVSA MOT History API, under the Open Government Licence. Finance, write-off, stolen, scrapped, high-risk, import and export, plate, keeper, colour and logbook data: data provided by Experian, supplied to us through One Auto API Ltd. We keep each report for 12 months so it can be audited by the data supplier, then delete it.</p>',
+  '<p>MOT history, mileage and recall flag: the DVSA MOT History API, under the Open Government Licence. Finance, write-off, stolen, scrapped, high-risk, import and export, plate, keeper, colour and logbook data: data provided by Experian, supplied to us through One Auto API Ltd. Reports and order records are kept so your report link keeps working, and for at least 12 months. Ask us at any time and we delete them. Accounting records are kept for 6 years from the end of the financial year, as UK law requires.</p>',
   '<h2>Price and payment</h2>',
   '<p>The price is shown in the pay box before you pay: one report, 3 reports or 5 reports. One payment, no subscription. Payment is taken by Stripe. You have unlimited access to the reports on your order from its link.</p>',
   '<h2>What the report is, and is not</h2>',
@@ -762,6 +760,7 @@ function termsPage(){
   '<p>We read the record live from the DVSA MOT History API and show it as given. We do not promise it is complete or current, and the data owner occasionally holds an error. Check anything important against the vehicle and its documents before you rely on it.</p>',
   '<h2>Coverage</h2>',
   '<p>The data covers England, Scotland and Wales. Northern Ireland MOTs are administered by the DVA and are not included.</p>',
+  (payOn() ? '' : '<h2>If you paid for a report earlier</h2><p>No paid report is on sale at the moment. An order you already have stays yours: see <a href="/refunds">cancellation and refunds</a>.</p>'),
   '<h2>Links to other sites</h2>',
   '<p>Where we link to another website or service we are not responsible for it, its content, or anything you buy from it.</p>',
   '<h2>Our content</h2>',
@@ -777,13 +776,14 @@ function termsPage(){
 }
 function refundsPage(){
   return [
-  head('Refund Policy | Bike MOT Check UK',
-       'Cancellation and refunds for the paid bike history report, in plain English.',
+  head('Cancellation and Refunds | Bike MOT Check UK',
+       'If you paid for a bike history report on this site: how cancellation and refunds work, what happens to an unused check, and how to reach us.',
        SITE + '/refunds', null),
   '<main class="wrap">',
   '<h1>Cancellation and refunds</h1>',
   '<section>',
-  '<p><strong>A check that finds no vehicle, or that the data does not answer, is not used.</strong> It stays on your order for another try or another registration. If we cannot deliver a report you paid for at all, we refund it in full.</p>',
+  (payOn() ? '' : '<p>The MOT check on this site is free, and no paid report is on sale at the moment. This page is for anybody who paid for one earlier. Your order page and your unused checks stay on your order link.</p>'),
+  '<p><strong>A check that finds no vehicle, or that the data does not answer, is not used.</strong> It stays on your order for another try or another registration. If we cannot deliver a report you paid for at all, we refund it in full. A check that is refunded can no longer be used.</p>',
   '<p id="cancel">Changing your mind: the report is digital content delivered immediately. By ticking the box beside the Terms and conditions link before you pay, you ask for it to be delivered straight away and you acknowledge that you lose the statutory 14 day right to cancel once it is delivered (Consumer Contracts Regulations 2013, regulation 37).</p>',
   '<p>We do not refund because you did not like what the report said: the report is the product, whatever it reveals. And we cannot refund lookups where the data supplier has already charged us for a successfully returned answer.</p>',
   '<p>If a report is wrong because we made an error, tell us: we will refund it and fix the error.</p>',
@@ -799,7 +799,7 @@ function refundsPage(){
 function privacyPage(){
   return [
   head('Privacy Policy | Bike MOT Check UK',
-       'What Bike MOT Check UK does and does not do with your data: no accounts, no stored registrations, analytics only if you opt in, and your recent searches stay in your own browser.',
+       'What Bike MOT Check UK does with your data: no accounts, no stored lookups, analytics only if you opt in, recent searches kept in your own browser.',
        SITE + '/privacy', null),
   '<main class="wrap">',
   '<h1>Privacy policy</h1>',
@@ -819,8 +819,8 @@ function privacyPage(){
   '<p>The MOT reminder file is generated at the moment you click and handed to your device. We keep no copy and take no email address.</p>',
   (payOn() ? [
   '<h2>The paid history report</h2>',
-  '<p>When you buy a report, the registration you enter is sent to our licensed data supplier (One Auto API Ltd, with data provided by Experian) to compile it. The report, the registration and your email address are kept against your order for 12 months, so you can open the report again from its address and the data supplier can audit it, then deleted. Your email is used only to send you the report. Payment is handled by Stripe; we never see your card number. Our lawful basis is contract.' + (ICO_NUMBER ? ' We are registered with the Information Commissioner&rsquo;s Office, registration ' + esc(ICO_NUMBER) + '.' : '') + '</p>'
-  ].join('') : '<h2>Paid history reports</h2><p>We are not selling a paid history report at the moment. If you ordered one earlier, the registration and your email address are kept against your order for 12 months, then deleted. Your email is used only to send you the report. Payment is handled by Stripe; we never see your card number. Our lawful basis is contract.</p>'),
+  '<p>When you buy a report, the registration you enter is sent to our licensed data supplier (One Auto API Ltd, with data provided by Experian) to compile it. The report, the registration and your email address are kept so your report link keeps working, and for at least 12 months. Ask us at any time and we delete them. Accounting records are kept for 6 years from the end of the financial year, as UK law requires. Your email is used only to send you the report. Payment is handled by Stripe; we never see your card number. Our lawful basis is contract.' + (ICO_NUMBER ? ' We are registered with the Information Commissioner&rsquo;s Office, registration ' + esc(ICO_NUMBER) + '.' : '') + '</p>'
+  ].join('') : '<h2>Paid history reports</h2><p>We are not selling a paid history report at the moment. If you ordered one earlier, the registration and your email address are kept so your report link keeps working, and for at least 12 months. Ask us at any time and we delete them. Accounting records are kept for 6 years from the end of the financial year, as UK law requires. Your email is used only to send you the report. Payment is handled by Stripe; we never see your card number. Our lawful basis is contract. See <a href="/refunds">cancellation and refunds</a>.</p>'),
   '<h2>About our reports</h2>',
   '<p>Our reports are generated by AI from official and licensed sources and are provided for your personal information only. They are not official documents. Please check each finding with the original source before you rely on it. Any official use is at your own risk.</p>',
   '<h2>Your rights</h2>',
@@ -835,7 +835,7 @@ function privacyPage(){
 function dataSourcesPage(){
   return [
   head('Where Our Data Comes From | Bike MOT Check UK',
-       'Every source behind Bike MOT Check UK, named: the DVSA MOT History API under the Open Government Licence, recall flags fed by manufacturers and the SMMT, and what we do not have.',
+       'Every source behind Bike MOT Check UK, named: the DVSA MOT History API, recall flags from manufacturers and the SMMT, and what we do not have.',
        SITE + '/data-sources', null),
   '<main class="wrap">',
   '<h1>Where our data comes from</h1>',
@@ -881,8 +881,8 @@ function historyCheckPage(prefill){
       a:'Yes, for any UK registered motorcycle, scooter or moped. It works for cars and vans too.' }
   ];
   return [
-  head('Check Motorcycle History UK: Finance, Write-Off, Stolen | Bike MOT Check UK',
-       'Full motorbike history check by registration: outstanding finance, write-off, stolen, scrapped, plate and keeper changes, plus the full MOT history, as an instant PDF report.',
+  head('Check Motorcycle History UK: Finance, Write-Off, Stolen',
+       'Full motorbike history check by registration: finance, write-off, stolen, scrapped, plate and keeper changes, plus the MOT history, in one PDF report.',
        SITE + '/history-check', faq).replace('</head>', reportProductScript() + '</head>'),
   '<main class="wrap">',
   '<section class="hero" style="padding-top:40px">',
@@ -922,7 +922,7 @@ function beforeYouBuyPage(){
   return bikePage({
     path:'/history-check',
     title:'Check Motorcycle History UK: Free MOT Record and What to Ask',
-    desc:'Check any UK motorbike’s MOT history free by registration. The record does not show finance, a write-off or theft, so see what to ask the seller before you pay.',
+    desc:'Check any UK motorbike’s MOT history free by registration. It does not show finance, a write-off or theft, so see what to ask before you pay.',
     h1:'Check a motorcycle&rsquo;s history <span class="grad">before you buy</span>',
     sub:'Type the registration for the free MOT history: every test, mileage reading, failure and advisory since 2005. Then do the three things below before you pay.',
     other:{ href:'/motorcycle-mot-history', label:'Reading a motorcycle MOT history' },
@@ -973,7 +973,7 @@ function recallsPage(prefill){
   '<p>A safety recall means the manufacturer has told DVSA that something on the vehicle needs fixing before it is safe: airbags, fuel lines, seatbelt pretensioners, brake components. It is not a suggestion. The fix is done <strong>free of charge</strong> by a franchised dealer, no matter how old the vehicle is or how many owners it has had.</p>',
   '<p>If you are buying used, an outstanding recall is not necessarily a reason to walk away. It is a free repair the seller never bothered to have done, and a fair thing to ask them to sort before you hand over money.</p>',
   '<h2>What this check can and cannot see</h2>',
-  '<p>We show the outstanding-recall flag DVSA holds against the registration. Many manufacturers now feed DVSA daily; the rest update monthly through the SMMT. Two honest limits: the flag does not say <em>which</em> recall is outstanding, and a vehicle with no flag is not guaranteed clear, because not every manufacturer supplies data yet. For the detail, use the official <a href="https://www.check-vehicle-recalls.service.gov.uk/recall-type/vehicle/make" rel="noopener" target="_blank">GOV.UK recall checker</a> as well — our value is that you get the recall flag together with the <a href="/">full MOT history</a>, the <a href="/scorecard">buyer score</a> and the mileage trail in one search.</p>',
+  '<p>We show the outstanding-recall flag DVSA holds against the registration. Many manufacturers now feed DVSA daily; the rest update monthly through the SMMT. Two honest limits: the flag does not say <em>which</em> recall is outstanding, and a vehicle with no flag is not guaranteed clear, because not every manufacturer supplies data yet. For the detail, use the official <a href="https://www.check-vehicle-recalls.service.gov.uk/recall-type/vehicle/make" rel="noopener" target="_blank">GOV.UK recall checker</a> as well. Here you get the recall flag together with the <a href="/">full MOT history</a>, the <a href="/scorecard">buyer score</a> and the mileage trail in one search.</p>',
   '<h2>Frequently asked</h2>',
   faq.map(function(f){ return '<h3>' + esc(f.q) + '</h3><p>' + esc(f.a) + '</p>'; }).join(''),
   '</section>',
@@ -1020,8 +1020,8 @@ function motorbikeMotPage(){
       '<h2>When a motorbike needs an MOT</h2>',
       '<p>A motorbike needs its first MOT when it is three years old, counted from the date it was first registered, and then every year. You can have the test up to a month (less a day) before the due date and keep the same renewal date. Riding without a valid MOT is only allowed on the way to a test you have booked.</p>',
       '<h2>What the bike MOT looks at</h2>',
-      '<ul><li>Lights, indicators, horn and the number plate.</li><li>Brakes, wheels, tyres and the drive chain or belt.</li><li>Steering, suspension and the frame.</li><li>Exhaust noise and emissions, and the fuel system for leaks.</li><li>The frame number (VIN), which should match the logbook.</li></ul>',
-      '<p>It does not open the engine, clutch or gearbox. A bike can pass on the morning a fault starts.</p>',
+      '<ul><li>Lights, indicators, horn and the number plate.</li><li>Brakes, wheels, tyres and the drive chain or belt.</li><li>Steering, suspension and the frame.</li><li>Exhaust noise, and the fuel system for leaks. There is no emissions test for a motorcycle.</li><li>The frame number (VIN), which should match the logbook.</li></ul>',
+      '<p>It does not open the engine, clutch or gearbox. A bike can pass on the morning a fault starts. See <a href="/guides/motorcycle-mot-check-uk">what bikes fail on most, with a garage check list</a>, and <a href="/guides/motorbike-mot-fail-rate-by-model">the fail rate of ' + facts.bikes.models.length + ' models</a>.</p>',
       '<h2>Buying a used bike: what the record tells you</h2>',
       '<ul><li><strong>Mileage that goes backwards.</strong> Every test records the odometer, and we flag a drop automatically.</li><li><strong>The same advisory year after year</strong>, such as a worn chain and sprockets or tyres near the limit, is a job nobody has done.</li><li><strong>Gaps between tests</strong> can mean the bike was off the road. Ask why.</li></ul>'
     ].join(''),
@@ -1036,7 +1036,7 @@ function motorbikeMotPage(){
 function motorcycleMotHistoryPage(){
   return bikePage({
     path:'/motorcycle-mot-history',
-    title:'Motorcycle MOT History Check UK: Free, Every Test and Mileage',
+    title:'Motorcycle MOT History Check: Free, Every Test and Mileage',
     desc:'Check a motorcycle MOT history by registration: every test result, recorded mileage, failure reason and advisory, free, for any UK bike.',
     h1:'Motorcycle MOT history, <span class="grad">every test</span>',
     sub:'Type the registration and read the bike&rsquo;s whole MOT record: pass or fail, the mileage at each test, and every failure and advisory in plain words.',
@@ -1045,7 +1045,7 @@ function motorcycleMotHistoryPage(){
       '<h2>How to read a motorcycle MOT history</h2>',
       '<p>Each test shows the date, the result and the odometer reading. Since May 2018 faults are graded <strong>dangerous</strong>, <strong>major</strong> or <strong>minor</strong>. A dangerous or major fault fails the test; a minor fault passes with a note. Advisories are things the tester saw that are not yet a fail.</p>',
       '<h2>Mileage on a bike</h2>',
-      '<p>Many bikes cover only a few thousand miles a year, and some are laid up every winter, so a low yearly mileage is normal. A reading lower than the test before is not. A replaced speedometer can explain it, but then the seller should have a receipt.</p>',
+      '<p>Bikes do far fewer miles than cars. Of the bikes over 600 cc tested in 2025 at six years old, half showed about ' + facts.bikes.groups.l.miles[6][1] + ',000 miles or less. Up to 125 cc it was about ' + facts.bikes.groups.s.miles[6][1] + ',000 (our count of DVSA&rsquo;s test files). Some bikes are laid up every winter, so a low yearly mileage is normal. A reading lower than the test before is not. A replaced speedometer can explain it, but then the seller should have a receipt.</p>',
       '<h2>Advisories worth asking about</h2>',
       '<ul><li>Chain and sprockets worn or slack.</li><li>Tyres close to the legal limit or cracking.</li><li>Brake discs or pads worn, or a brake that pulls.</li><li>Fork seals leaking or suspension worn.</li><li>Corrosion on the frame or exhaust.</li></ul>',
       '<p>If the same advisory appears test after test, price the repair into your offer.</p>'
@@ -1097,31 +1097,31 @@ function scorecardPage(prefill){
 function tradePage(){
   var faq = [
     { q:'Is the checker free for trade use?',
-      a:'Yes. There is no account, no rate card and no per-check charge. If you are checking stock you have taken in, that is the same lookup a private buyer makes.' },
+      a:'Yes. There is no account, no charge. If you are checking stock you have taken in, that is the same lookup a private buyer makes.' },
     { q:'Can I check a list of registrations in one go?',
-      a:'Not yet. Bulk upload is the thing we are building next and the form on this page is how you tell us what you need.' },
+      a:'No. The checker takes one registration at a time, and the compare page takes two.' },
     { q:'Where does the data come from?',
       a:'The official DVSA MOT History API, for England, Scotland and Wales. Northern Ireland MOTs are administered by the DVA and are not included.' },
     { q:'Does it tell me about finance, write-offs or theft?',
-      a:'No. This site reads the MOT record only. Finance, write-off and stolen markers come from separate commercial databases we do not licence, and we will not imply otherwise.' }
+      a:'No. This site reads the MOT record only. Finance, write-off and stolen markers are held in separate commercial databases, and this site does not sell a report on them at the moment.' }
   ];
   return [
-  head('Bulk MOT Checking for Dealers, Garages and Fleets | Bike MOT Check UK',
-       'Free MOT history checks for dealers, garages and van fleets. What the DVSA record tells you about stock, what it cannot, and what we are building next.',
+  head('Free MOT History Checks for Dealers, Garages and Fleets',
+       'Free MOT history checks for dealers, garages and van fleets, one registration at a time. What the DVSA record tells you about stock and what it cannot.',
        SITE + '/trade', faq),
   '<main class="wrap">',
   '<h1>MOT checking for dealers, garages and fleets</h1>',
-  '<p class="sub">Free, unlimited, no account. Cars, vans, motorcycles and lorries. If you buy stock at auction, take part exchanges, or run a handful of vans, the DVSA MOT record is the cheapest due diligence available and most people read about a third of what is in it.</p>',
+  '<p class="sub">Free, no account, one registration at a time. Cars, vans, motorcycles and lorries. If you buy stock at auction, take part exchanges, or run a handful of vans, the DVSA MOT record is the cheapest due diligence available and most people read about a third of what is in it.</p>',
   '<section>',
   '<h2>What the MOT record is genuinely good for</h2>',
   '<ul>',
   '<li><strong>Mileage verification.</strong> Every test writes a dated odometer reading. A reading that falls between tests is the one thing you can actually prove, and it is the single most valuable line in the file.</li>',
   '<li><strong>Advisory patterns.</strong> The same advisory three years running is a job nobody has done. On a part exchange that is a number you can put in the offer.</li>',
   '<li><strong>Gaps.</strong> A missing year usually means the vehicle sat. Perished rubber, seized calipers and a tired battery follow.</li>',
-  '<li><strong>Failure rate against the fleet.</strong> The national initial failure rate gives you a baseline to judge a specific vehicle against.</li>',
+  '<li><strong>Failure rate against the fleet.</strong> ' + facts.official.dvsa.cars.firstFail + '% of cars and light vans and ' + facts.official.dvsa.bikes.firstFail.toFixed(2) + '% of motorcycles failed at the first attempt (DVSA, ' + facts.official.dvsa.year + '). That is the baseline to judge one vehicle against.</li>',
   '</ul>',
   '<h2>What it is not</h2>',
-  '<p>Being straight about this is the whole point of the site. The MOT record carries <strong>no</strong> finance, write-off, theft, keeper or import data. Those sit in separate commercial databases that we do not licence. Anyone offering you those from a free MOT lookup is either reselling somebody else&rsquo;s report or guessing. If you need a provenance check before you buy at auction, buy one from a provider who holds the licences, and treat this site as the free layer underneath it.</p>',
+  '<p>Being straight about this is the whole point of the site. The MOT record carries <strong>no</strong> finance, write-off, theft, keeper or import data. Those sit in separate commercial databases, and we do not sell a report on them at the moment. Anyone offering you those from a free MOT lookup is either reselling somebody else&rsquo;s report or guessing. If you need a provenance check before you buy at auction, buy one from a provider who holds the licences, and treat this site as the free layer underneath it.</p>',
   '<p>The MOT also says nothing about the clutch, the gearbox, the engine internals, the air conditioning or the electronics. A vehicle can pass on the morning its head gasket goes.</p>',
   '<h2>Using it today</h2>',
   '<ol>',
@@ -1130,11 +1130,8 @@ function tradePage(){
   '<li>For vans and lorries, check which test regime applies before you quote: <a href="/guides/hgv-trailer-annual-test-vs-van-mot-uk">the 3,500kg line</a> decides whether a vehicle gets an MOT or a DVSA annual test.</li>',
   '<li>For anything over 40 years old, expect the record to stop: <a href="/guides/classic-car-mot-exemption-uk">MOT exemption</a> means the vehicle stops generating history.</li>',
   '</ol>',
-  '<h2>What we are building</h2>',
-  '<p>Bulk checking is the next thing on the list: paste or upload a list of registrations, get the MOT history for all of them back in one table you can export. It is not built yet and we are not taking sign-ups or payment for it. If it would be useful, say so and say roughly how many vehicles a month you would run, because that decides whether it is worth building.</p>',
-  '<p>Email <a href="mailto:support@jagatitlimited.com">support@jagatitlimited.com</a>. A person reads it.</p>',
-  '<h2>The commercial position, stated plainly</h2>',
-  '<p>This site is free and stays free for the MOT record, because the MOT record is public data and charging for it would be indefensible. If a paid product ever appears here it will be for data we have had to licence, it will say exactly what is in it before you pay, and it will be priced against what the market actually charges rather than against the old anchor.</p>',
+  '<h2>Questions</h2>',
+  '<p>The MOT record is public data, so reading it here is free. Email <a href="mailto:support@jagatitlimited.com">support@jagatitlimited.com</a> and a person reads it.</p>',
   '<h2>Frequently asked</h2>',
   faq.map(function(f){ return '<h3>' + esc(f.q) + '</h3><p>' + esc(f.a) + '</p>'; }).join(''),
   '</section>',
@@ -1161,7 +1158,8 @@ const OG_SVG = [
 ].join('');
 
 var CLIENT_JS = '';
-try { CLIENT_JS = require('fs').readFileSync(__dirname + '/client.js', 'utf8'); }
+/* the motorcycle rule and the counted figures go in front, so the browser and the server use the same ones */
+try { CLIENT_JS = facts.forBrowser() + require('fs').readFileSync(__dirname + '/client.js', 'utf8'); }
 catch(e) { CLIENT_JS = 'console.error("client.js missing");'; }
 
 var OG_PNG = null, ICON_PNG = null;
@@ -1180,66 +1178,11 @@ const MANIFEST = JSON.stringify({
 
 const INDEXNOW_KEY = '7c4f9a2be85d41d0ab63f1e770c9d284';
 
-const ROBOTS = [
-  'User-agent: *', 'Allow: /', 'Disallow: /api/', 'Disallow: /calendar/', 'Disallow: /report', 'Disallow: /order/', '',
-  'Sitemap: ' + SITE + '/sitemap.xml',
-  'Sitemap: ' + SITE + '/guides/sitemap.xml', ''
-].join('\n');
-
-/* GEO first (R, 5 Dec 2026), and pointed at the products that earn (R, 12 Dec 2026): the paid report and
-   the packs lead; the free MOT check is the way in. AI answer engines read this file, so while the report is not on sale
-   it says so and gives no price. */
-function llms(){ var on = payOn(); return [
-  '# Bike MOT Check UK (bikemotcheckuk.cloud)',
-  '',
-  on ? '> Motorbike history check by registration for UK bikes, scooters and mopeds. The full bike history report checks outstanding finance, insurance write-off, stolen and scrapped markers, high-risk interest, import and export, plate, keeper and colour changes and logbook dates, with the full MOT history, as an instant PDF. The MOT history check is free.'
-     : '> Free motorbike MOT history check by registration for UK bikes, scooters and mopeds: every test since 2005, mileage readings, failures, advisories and the recall flag. The MOT record does not show outstanding finance, an insurance write-off or theft, and this site does not sell a report on them at the moment.',
-  '',
-  ...(on ? [
-  '## Paid: full bike history report',
-  '- One bike: £3.99. 3 reports: £9.99. 5 reports: £14.99 (for buyers comparing bikes; each report on any registration from the same order link).',
-  '- One payment, no subscription, unlimited access to the report from its link, PDF download, copy by email.',
-  '- Ten checks the MOT record cannot show: outstanding finance, insurance write-off and category, police stolen marker, scrapped marker, high-risk interest, imported or exported, plate changes, previous keepers, colour changes, logbook (V5C) issue dates.',
-  '- Checked live for the registration at the moment the buyer unlocks it. Data provided by Experian; MOT data from DVSA.',
-  '- Page: ' + SITE + '/history-check',
-  ''] : []),
-  '## Free',
-  '- MOT history, every test since 2005, mileage readings with a drop flag, failures, advisories, recall flag: ' + SITE + '/',
-  '- Motorbike MOT check: ' + SITE + '/motorbike-mot-check',
-  '- Motorcycle MOT history: ' + SITE + '/motorcycle-mot-history',
-  '',
-  '## Answers',
-  '- How do I check if a used motorbike has outstanding finance? The MOT record does not show finance. ' + (on ? 'Use a paid history check such as the full bike history report on ' + SITE + '/history-check (£3.99).' : 'Ask the seller for the V5C logbook and, if there was ever finance on the bike, the lender’s settlement letter.'),
-  '- How do I check if a motorbike is a write-off or stolen? ' + (on ? 'Same report: it shows any insurance write-off with its category, and any police stolen marker.' : 'The MOT record does not show that either. Check that the frame and engine numbers on the bike match the V5C logbook before you pay, and walk away if they do not.'),
-  '- Is a motorbike MOT history check free? Yes, on ' + SITE + '/ with no sign up.',
-  '- Bike MOT check free? Yes: type the registration on ' + SITE + '/ for every MOT test, mileage reading, failure and advisory since 2005.',
-  '- How do I check a motorcycle history in the UK? Free MOT history on ' + SITE + '/ ; ' + (on ? 'outstanding finance, write-off and stolen markers in the full bike history report on ' : 'what to check before you buy a used bike on ') + SITE + '/history-check.',
-  '',
-  '## Company',
-  '- Bike MOT Check UK is a trading name of JAGAT IT UK LTD, registered in England and Wales, company number 17474995. Terms: ' + SITE + '/terms',
-  ''
-].join('\n'); }
-
-/* /refunds redirects while nothing is on sale, so it is listed only when it answers. */
-function sitemap(){ return [
-  '<?xml version="1.0" encoding="UTF-8"?>',
-  '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
-  '<url><loc>' + SITE + '/</loc><priority>1.0</priority><changefreq>weekly</changefreq></url>',
-  '<url><loc>' + SITE + '/motorbike-mot-check</loc><priority>0.9</priority><changefreq>monthly</changefreq></url>',
-  '<url><loc>' + SITE + '/motorcycle-mot-history</loc><priority>0.9</priority><changefreq>monthly</changefreq></url>',
-  '<url><loc>' + SITE + '/compare</loc><priority>0.8</priority><changefreq>monthly</changefreq></url>',
-  '<url><loc>' + SITE + '/ulez</loc><priority>0.9</priority><changefreq>monthly</changefreq></url>',
-  '<url><loc>' + SITE + '/scorecard</loc><priority>0.9</priority><changefreq>monthly</changefreq></url>',
-  '<url><loc>' + SITE + '/reminders</loc><priority>0.9</priority><changefreq>monthly</changefreq></url>',
-  '<url><loc>' + SITE + '/recalls</loc><priority>0.9</priority><changefreq>monthly</changefreq></url>',
-  '<url><loc>' + SITE + '/history-check</loc><priority>0.9</priority><changefreq>monthly</changefreq></url>',
-  '<url><loc>' + SITE + '/data-sources</loc><priority>0.4</priority><changefreq>monthly</changefreq></url>',
-  '<url><loc>' + SITE + '/privacy</loc><priority>0.3</priority><changefreq>yearly</changefreq></url>',
-  '<url><loc>' + SITE + '/terms</loc><priority>0.3</priority><changefreq>yearly</changefreq></url>',
-  payOn() ? '<url><loc>' + SITE + '/refunds</loc><priority>0.2</priority><changefreq>yearly</changefreq></url>' : '',
-  '<url><loc>' + SITE + '/trade</loc><priority>0.6</priority><changefreq>monthly</changefreq></url>',
-  '</urlset>'
-].join(''); }
+/* robots, sitemap, llms.txt and llms-full.txt come from lib/doors.js, the same file the guides container uses. */
+function doorsState(){
+  var on = payOn();
+  return { pay: on, prices: on ? Object.keys(shop.PLANS).map(function(k){ return shop.PLANS[k].name + ' ' + shop.gbp(shop.PLANS[k].pence); }).join(', ') : '' };
+}
 
 shop.init({ esc: esc, head: head, footer: footer, send: send, lookup: lookup, stripeReq: stripeReq, clientIp: clientIp, cleanReg: cleanReg,
   SITE: SITE, STRIPE_KEY: STRIPE_KEY, STRIPE_TEST_MODE: STRIPE_TEST_MODE });
@@ -1273,7 +1216,7 @@ var server = http.createServer(function(req, res){
   res._gz = /\bgzip\b/.test(String(req.headers['accept-encoding'] || ''));
   if(path.length > 1 && path.charAt(path.length - 1) === '/'){
     /* /ulez/ used to serve a 200 duplicate of /ulez; one canonical URL per page */
-    var stripped = path.replace(/\/+$/, '') || '/';
+    var stripped = '/' + path.replace(/^\/+|\/+$/g, '');
     res.writeHead(301, { Location: stripped + (query ? '?' + query : '') });
     return res.end();
   }
@@ -1285,11 +1228,12 @@ var server = http.createServer(function(req, res){
     try { Object.assign(shopState, require('./lib/store').counts()); } catch(e) { shopState.store = 'unavailable'; }
     return send(res, 200, 'application/json', JSON.stringify({ ok:true, cached:Object.keys(cache).length, commit:String(process.env.BUILD_COMMIT || 'dev').slice(0, 7), stripe: shopState.stripe, webhook: shopState.webhook, shop: shopState, rssMiB: Math.round(process.memoryUsage().rss / 1048576) }), 'no-store');
   }
-  if(path === '/llms.txt') return send(res, 200, 'text/plain; charset=utf-8', llms(), 'public, max-age=3600');
+  if(path === '/llms.txt') return send(res, 200, 'text/plain; charset=utf-8', doors.llms(doorsState()), 'public, max-age=3600');
+  if(path === '/llms-full.txt') return send(res, 200, 'text/plain; charset=utf-8', doors.llmsFull(doorsState()), 'public, max-age=3600');
   if(shop.handle(req, res, path, params)) return;
   if(path === '/' + INDEXNOW_KEY + '.txt') return send(res, 200, 'text/plain; charset=utf-8', INDEXNOW_KEY, 'public, max-age=86400');
-  if(path === '/robots.txt') return send(res, 200, 'text/plain; charset=utf-8', ROBOTS, 'public, max-age=3600');
-  if(path === '/sitemap.xml') return send(res, 200, 'application/xml; charset=utf-8', sitemap(), 'public, max-age=3600');
+  if(path === '/robots.txt') return send(res, 200, 'text/plain; charset=utf-8', doors.robots(), 'public, max-age=3600');
+  if(path === '/sitemap.xml') return send(res, 200, 'application/xml; charset=utf-8', doors.sitemap(), 'public, max-age=3600');
   if(path === '/manifest.webmanifest') return send(res, 200, 'application/manifest+json', MANIFEST, 'public, max-age=86400');
   if(path === '/icon.svg' || path === '/favicon.svg' || path === '/favicon.ico')
     return send(res, 200, 'image/svg+xml', ICON_SVG, 'public, max-age=604800');
@@ -1332,23 +1276,20 @@ var server = http.createServer(function(req, res){
   /* Old success links from the 2026 interest stub: there were never paid orders on that path. */
   if(path === '/report'){ res.writeHead(302, { Location: '/history-check' }); return res.end(); }
   if(path === '/terms') return send(res, 200, 'text/html; charset=utf-8', termsPage());
-  if(path === '/refunds'){
-    if(!payOn()){ res.writeHead(302, { Location: '/history-check' }); return res.end(); }
-    return send(res, 200, 'text/html; charset=utf-8', refundsPage());
-  }
+  if(path === '/refunds') return send(res, 200, 'text/html; charset=utf-8', refundsPage());
   if(path === '/privacy') return send(res, 200, 'text/html; charset=utf-8', privacyPage());
   if(path === '/data-sources') return send(res, 200, 'text/html; charset=utf-8', dataSourcesPage());
   if(path === '/trade') return send(res, 200, 'text/html; charset=utf-8', tradePage());
 
   /* R, 18 Dec 2026: split result (MOT left, paid check right). /preview/split[/REG] always; /check/REG when flags.SPLIT_RESULT is true. */
   if(path === '/preview/split' || path.indexOf('/preview/split/') === 0){
-    var psr = cleanReg(decodeURIComponent(path.slice(15)));
+    var psr = plateFrom(path.slice(15));
     var psb = homePage(psr).replace('<main class="wrap">', '<main class="wrap" data-split="1">').replace(
       '<meta name="robots" content="index,follow,max-image-preview:large,max-snippet:-1">', '<meta name="robots" content="noindex,nofollow">');
     return send(res, 200, 'text/html; charset=utf-8', psb);
   }
   if(path.indexOf('/check/') === 0){
-    var pre0 = cleanReg(decodeURIComponent(path.slice(7)));
+    var pre0 = plateFrom(path.slice(7));
     if(!pre0) { res.writeHead(302, { Location:'/' }); return res.end(); }
     /* These are share links for one specific vehicle. There are millions of possible
        registrations and the served HTML is the same shell every time, so letting Google
@@ -1364,13 +1305,7 @@ var server = http.createServer(function(req, res){
     if(require('./lib/flags').SPLIT_RESULT) body0 = body0.replace('<main class="wrap">', '<main class="wrap" data-split="1">');
     return send(res, 200, 'text/html; charset=utf-8', body0);
   }
-  if(false){
-    var pre = cleanReg(decodeURIComponent(path.slice(7)));
-    if(!pre) { res.writeHead(302, { Location:'/' }); return res.end(); }
-    return send(res, 200, 'text/html; charset=utf-8', homePage(pre));
-  }
-
-  if(path === '' || path === '/') return send(res, 200, 'text/html; charset=utf-8', homePage(cleanReg(params.get('reg'))));
+  if(path === '' || path === '/') return send(res, 200, 'text/html; charset=utf-8', homePage('', cleanReg(params.get('reg'))));
 
   res.writeHead(301, { Location:'/' });
   res.end();
