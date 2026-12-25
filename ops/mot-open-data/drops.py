@@ -43,7 +43,7 @@ def main():
         n=int(s.sum()); dd=d[s]; a=m0[s]; r={'n':n}
         for t in (0,100,500,1000,5000,10000,20000,50000): r['down_more_than_%d'%t]=int((dd<-t).sum())
         # the shape of a clock that was wound back: still a believable car, 10 to 70 percent gone, at least 10,000 miles gone, not a lost digit
-        x=m1[s]; share=np.where(a>0,-dd/np.maximum(a,1),0); r['wound_back_shape']=int(((dd<-10000)&(share>=0.10)&(share<=0.70)&(x>10000)).sum()); r['lost_digit_shape']=int(((x*8<a)&(dd<-5000)).sum()); r['km_shape']=int((np.abs(m1[s]/np.maximum(a,1)-0.6214)<0.03).sum()); r['median_year_miles']=int(np.median(dd[(dd>=0)&(dd<100000)])) if n else 0; return r
+        x=m1[s]; share=np.where(a>0,-dd/np.maximum(a,1),0); r['wound_back_shape']=int(((dd<-10000)&(share>=0.10)&(share<=0.70)&(x>10000)).sum()); r['lost_digit_shape']=int(((x*8<a)&(dd<-5000)).sum()); r['km_shape']=int((np.abs(m1[s]/np.maximum(a,1)-0.6214)<0.03).sum()); up=dd[(dd>=0)&(dd<100000)]; r['median_year_miles']=int(np.median(up)) if len(up) else 0; return r
     out['all']=row(np.ones(len(d),bool)); out['by_age']={int(k):row(age==k) for k in range(3,26)}; out['by_make']={MAKES[k]:row(mk==k) for k in range(len(MAKES)) if (mk==k).any()}
     json.dump(out,open('drops.json','w'),indent=1); print(json.dumps(out['all']),out['cars_in_both'],file=sys.stderr)
 if __name__=='__main__': main()

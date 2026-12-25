@@ -14,11 +14,11 @@ jobs:
       - run: |
           set -euo pipefail
           curl -sS --fail --retry 3 -o /tmp/r23.zip https://data.dft.gov.uk/anonymised-mot-test/test_data/dft_test_result_2023.zip
-          unzip -l /tmp/r23.zip
           unzip -p /tmp/r23.zip '*.csv' | python3 ops/mot-open-data/totals.py
       - uses: actions/upload-artifact@v4
         with: { name: mot2023, path: mot2023.json, retention-days: 30 }
   drops:
+    if: contains(github.event.head_commit.message, '[drops]')
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -27,7 +27,21 @@ jobs:
           set -euo pipefail
           sudo mkdir -p /mnt/d && sudo chmod 777 /mnt/d
           for y in 2022 2023; do curl -sS --fail --retry 3 -o /mnt/d/r$y.zip https://data.dft.gov.uk/anonymised-mot-test/test_data/dft_test_result_$y.zip & done; wait
-          python3 -c 'import numpy' 2>/dev/null || pip install -q numpy
+          python3 -c 'import numpy' 2>/dev/null || pip install -q numpy --break-system-packages
           python3 ops/mot-open-data/drops.py /mnt/d/r2022.zip /mnt/d/r2023.zip
       - uses: actions/upload-artifact@v4
         with: { name: drops, path: drops.json, retention-days: 30 }
+  study:
+    if: contains(github.event.head_commit.message, '[study]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          set -euo pipefail
+          sudo mkdir -p /mnt/d && sudo chmod 777 /mnt/d; B=https://data.dft.gov.uk/anonymised-mot-test
+          curl -sS --fail --retry 3 -o /mnt/d/r.zip $B/test_data/dft_test_result_2023.zip & curl -sS --fail --retry 3 -o /mnt/d/i.zip $B/test_data/dft_test_item_2023.zip & curl -sS --fail --retry 3 -o /mnt/d/l.zip $B/lookup.zip & wait
+          python3 -c 'import numpy' 2>/dev/null || pip install -q numpy --break-system-packages
+          python3 ops/mot-open-data/study.py /mnt/d/r.zip /mnt/d/i.zip /mnt/d/l.zip
+      - uses: actions/upload-artifact@v4
+        with: { name: study, path: study.json, retention-days: 30 }
