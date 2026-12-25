@@ -1,15 +1,23 @@
 # BRIEF, Bike MOT Check UK (veh-bike-mot-check)
 
+## 25 Dec 2026, sale of the paid report paused in code (read first)
+- Why: One Auto wrote on 14 Dec 2026 that Experian data may be resold only after Experian has approved the site. The approval of 22 Dec 2026 does not include this one. 0 paid orders when it was paused.
+- Switch: `approval.experian` in `lib/paid.js`, false. While it is false the shop is shut and the supplier request refuses before anything is sent, whatever the env says. `SHOP_OPEN=1` and the keys can stay on the box, they no longer open the shop alone. `/healthz` shows `"experianApproved":false`.
+- To sell again: after One Auto names this site in writing, a pull request sets it to true and changes the "off as shipped" line in `test/approval.test.js`. The sale pages come back as they were.
+- While it is off: no price, no Offer or Product JSON-LD and no promise of a report on any page. Home, the free result and /history-check say what the MOT record leaves out (finance, write-off, theft) and what a buyer can do for free (V5C, settlement letter, frame and engine numbers). /refunds redirects and is out of the sitemap. The free MOT check works as before.
+- Somebody who pays on a Stripe page opened before the deploy: the order is stored as paid, the check stays unused, nothing is sent to the supplier. The order page says the report is delayed and gives the support address. The log says `PAID ORDER WAITING, NO REPORT: order BMC-...`, and `/healthz` shows a paid order with no report. No email goes out by itself, so a person has to answer. Once approved, opening the order page makes the report.
+- Live only after the merge and an image-web run on main. Not proven: a real late payment (tested with a signed webhook and a fake Stripe).
+
 ## What it is
-Free MOT history checker for any UK registration (DVSA MOT History API), plus, since 12 Dec 2026, a paid full bike history report: £3.99 one, £9.99 for 3, £14.99 for 5 (docs/PRICING.md, margins there). R, 12 Dec 2026: "DEFINENTLY YES MOT FREE KORE DAW... R ALSO BUNDLE SEARCH O SELL DIO PRICE PROFIT RHEKE SET KORE DIO AMAR YES ACHE".
+Free MOT history checker for any UK registration (DVSA MOT History API), plus a paid full bike history report (on sale 12 to 25 Dec 2026, paused now, see above): £3.99 one, £9.99 for 3, £14.99 for 5 (docs/PRICING.md, margins there). R, 12 Dec 2026: "DEFINENTLY YES MOT FREE KORE DAW... R ALSO BUNDLE SEARCH O SELL DIO PRICE PROFIT RHEKE SET KORE DIO AMAR YES ACHE".
 
 ## Paid report (12 Dec 2026)
 - Flow: free result, then the buyer's own report drawn as a real PDF and blurred on the server (only JPEG leaves the box), locked Download/Share/Email, 5 hooks, pay box, Stripe Checkout on the shared GB account (automatic payment methods, metadata site=bikemotcheck), webhook /api/stripe/webhook, then the One Auto (Experian AutoCheck v3) lookup runs for each paid credit, report on /order/TOKEN with PDF and email.
 - Code: lib/shop.js (routes, pay box, fulfilment), lib/store.js (node:sqlite orders in /app/data), lib/paid.js (supplier, signature, mail), report/model.js, report/pdf.js (Landlord design), report/preview.js (blur).
-- Switch: `SHOP_OPEN=1` in /root/bikemotcheck/.env, set by the Manager once the box keys are in place. Never prove it with a real lookup: no paid supplier call in any test, walk or deploy check (R, 14 Dec 2026). The first real lookup is a customer's paid order, through the guard in `lib/guard.js`. A refusal from One Auto latches the shop closed; the pay box then says coming soon and the free check carries on.
+- Switch: `SHOP_OPEN=1` in /root/bikemotcheck/.env, set by the Manager once the box keys are in place, and since 25 Dec 2026 also `approval.experian` in `lib/paid.js`. Never prove it with a real lookup: no paid supplier call in any test, walk or deploy check (R, 14 Dec 2026). The first real lookup is a customer's paid order, through the guard in `lib/guard.js`. A refusal from One Auto latches the shop closed; the pay box then says coming soon and the free check carries on.
 - Tests: `npm test` (recorded fixtures, no network, no paid call).
 - 12 Dec 2026: a worker ran one real One Auto lookup by hand (H220COU, HTTP 200), which cost money. R banned that on 14 Dec 2026; `lib/guard.js` now refuses any supplier call outside production and without a live paid Stripe session. Do not repeat it.
-- Open risk: Experian B2C compliance approval through One Auto was asked for on 10 Dec, contact back 14 Dec. One Auto balance can only be read in its dashboard (R signs in).
+- Experian B2C compliance approval through One Auto was asked for on 10 Dec; the approval of 22 Dec does not include this site (see the top). One Auto balance can only be read in its dashboard (R signs in).
 
 ## Where it is live
 - https://bikemotcheckuk.cloud, 200 on 31 Oct 2026. `www` 301 to the bare name.
@@ -24,7 +32,7 @@ Free MOT history checker for any UK registration (DVSA MOT History API), plus, s
 - Guides: GitHub `image.yml` on push to `main` (only when guide files change) to `ghcr.io/jagat-it-uk-ltd/veh-bike-mot-check-guides`, `mem_limit: 64m`.
 
 ## Money
-On, on the shared GB Stripe account, once `SHOP_OPEN=1`. Env names on the box: STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET, HISTORY_API_KEY, HISTORY_ENDPOINT, ICO_NUMBER, SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS, MAIL_FROM, SHOP_OPEN, DVSA_*. `/healthz` shows paid orders, pence taken and supplier calls.
+Off since 25 Dec 2026, until Experian approves this site (see the top). When on: the shared GB Stripe account, with `SHOP_OPEN=1`. Env names on the box: STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET, HISTORY_API_KEY, HISTORY_ENDPOINT, ICO_NUMBER, SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS, MAIL_FROM, SHOP_OPEN, DVSA_*. `/healthz` shows paid orders, pence taken and supplier calls.
 
 ## RAM on the box
 RAM age 6 MiB (main checker, box docker stats 29 Oct), pore 10 MiB (21 Nov, minutes after the restart; the container installs curl and fetches its files at start). Guides under 1 MiB. Already plain Node, so the slim recipe has nothing left to cut here.
@@ -33,9 +41,9 @@ RAM age 6 MiB (main checker, box docker stats 29 Oct), pore 10 MiB (21 Nov, minu
 Owner: Manager (15 Dec 2026). The old "Bike MOT Check (veh-bike-mot-check)" session no longer exists; the Manager and its subagents build here.
 
 ## Next steps
-1. Read the One Auto balance and top up when it runs low (R, dashboard sign in).
-2. Experian B2C approval reply from One Auto (from 14 Dec).
-3. GEO: llms.txt and Product/Offer JSON-LD on /history-check are live. 15 Dec 2026: every Offer also carries shippingDetails (0 GBP, 0 day handling and transit, GB) and hasMerchantReturnPolicy (MerchantReturnNotPermitted, GB) for the 14 Dec Search Console Product and Merchant listing issues; the image-web smoke fails if any of the 3 Offers lose them or a rating/review appears (none are real, so none are added). R presses "Validate fix" in Search Console (R-TODO); next, comparison articles in the guides pointing at /history-check.
+1. Get this site named in One Auto's written Experian approval, then the pull request described at the top.
+2. Read the One Auto balance and top up when it runs low (R, dashboard sign in). Not needed while the sale is paused.
+3. GEO: llms.txt is live. The Product/Offer JSON-LD on /history-check is gone while the sale is paused. 15 Dec 2026: every Offer also carries shippingDetails (0 GBP, 0 day handling and transit, GB) and hasMerchantReturnPolicy (MerchantReturnNotPermitted, GB) for the 14 Dec Search Console Product and Merchant listing issues; `test/approval.test.js` fails if any of the 3 Offers lose them or a rating/review appears (none are real, so none are added), and the image-web smoke fails if any Offer shows while the sale is paused. R presses "Validate fix" in Search Console (R-TODO); next, comparison articles in the guides pointing at /history-check.
 4. The server address is still in this public repo's git history; clearing it needs a history rewrite, which is R's call.
 
 ## 17 Dec 2026, sales push (Manager subagent)
